@@ -1,5 +1,5 @@
-function country_level_analyses(sensitivity_analysis,...
-    stochas_run_str,...
+function country_level_analyses(scenarios_to_run, ...
+    sensitivity_analysis, stochas_run_str,...
     ListOfISOs,countries_to_run,...
     BD_table,HepB3_table,...
     num_in_treatment_2016_map,pop_size_HBsAg_treatment_map,treatment_rates_map,...
@@ -49,232 +49,127 @@ function country_level_analyses(sensitivity_analysis,...
     %% Modelled scenarios:
     %% Firstly we list the scenarios, then we list the possible options for each prevention/treatment.
     %% A given scenario consists of specifying the option chosen for each prevention/treatment.
-    
-    i_scenario_SQ = 1;  %% Post-2025 all coverage (BD,HepB3,PAP,diagnosis,treatment) kept fixed at 2025 levles.
-    i_scenario_ContImp = 2;         %% Continued improvement - HepB3 and BD remain at current levels. PAP increases to 5% (2026-2030) of HVL. Treatment and diagnosis increase annually by region-specific rate
-    i_scenario_ContImp_plusB3 = 3;  %% ContImp + HepB3 to 90% (or current coverage if higher) increasing T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3
-    i_scenario_ContImp_plusBD_IF = 4;  %% ContImp + in-facility (IF) BD optimization: BD to IF ceiling in countries with BD at present
-    i_scenario_ContImp_plusBD_OOF = 5;  %% ContImp + BD increases to also reach to 60% of non-facility births (BD introduced in non-BD countries).
-    i_scenario_ContImp_plusBD_IF_OOF = 6;  %% ContImp + combined IF/OOF BD.
-    i_scenario_ContImp_plusPAP_HVL_targeted = 7;  %% ContImp + X% PAP coverage of high VL (X%=access to VL monitoring). 
-    i_scenario_ContImp_plusPAP_PoC = 8;  %% ContImp + PoC test to determine PAP eligibility. Assume 90% sensitivity, and 90% specificity.
-    i_scenario_ContImp_plusPAP_all = 9;  %% ContImp + PAP ANC-1 coverage of all pregnant women (HVL+LVL)
-    i_scenario_ContImp_plusDx_ANCscreening = 10;  %% ContImp with additional diagnosis among pregnant women during ANC (ANC-1 capped at HIV screening %)
-    i_scenario_ContImp_plusDx_BirthCohort = 11;  %% ContImp with additional diagnosis through birth cohort screening (those born within 5 years of country introduction of HepB3)
-    i_scenario_ContImp_plusDx_IFscreening = 12; %% ContImp with diagnosis through in-facility screening (e.g. acute care). Use WHO 
-    i_scenario_ContImp_plusDx_CommunityScreening = 13; %% ContImp with additional diagnosis through (realistic) community screening similar to PROLIFICA.
-    %%i_scenario_ContImp_plusDx_CommunityScreening_perfect = 14; %% ContImp with additional diagnosis through perfect community screening.
-    i_scenario_ContImp_plusDx_IntegratedServices = 14;  %% CompInt with integrated services (TBD?)
-    i_scenario_ContImp_plusTx_PoCeligibility = 15; %% CompInt with PoC treatment eligibility 
-    i_scenario_ContImp_plusTx_treatall = 16;
-    i_scenario_ContImp_plusTx_LA = 17;
-    i_scenario_ContImp_plusDecentralisedDxTx = 18;
-    i_scenario_ContImp_plusTx_cure_Bepi = 19;
-    i_scenario_ContImp_plusTx_cure_improved = 20;
-    
-    i_scenario_CI_B3_BDIF = 21;
-    i_scenario_CI_B3_BDOOF = 22;
-    i_scenario_CI_B3_BDIFOOF = 23;
-    i_scenario_CI_B3_BDIFOOF_PAPHVL = 24;
-    i_scenario_CI_B3_BDIFOOF_PAPPoC = 25;
-    i_scenario_CI_B3_BDIFOOF_PAPall = 26;
-    i_scenario_CI_B3_BDIFOOF_PAPall_ANC = 27;
-    i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh = 28;
-    i_scenario_CI_B3_BDIFOOF_PAPall_infacil = 29;
-    i_scenario_CI_B3_BDIFOOF_PAPall_CommScr = 30;
-    %%i_scenario_CI_B3_BDIFOOF_PAPall_CommScr100 = 32;
-    i_scenario_CI_B3_BDIFOOF_PAPall_IntSer = 31;
-    i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_PoC = 32;
-    i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_TxAll = 33;
-    i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_LA = 34;
-    i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_Decent = 35;
-    i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_PoC_Bepi = 36;
-    i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_PoC_cure = 37;
-
-    %% New prevention: SERNIK
-    i_level2scenario_CI_BDIFOOF_PAPHVL = 50;
-    i_level2scenario_CI_BDIFOOF_PAPPoC = 51;
-    i_level2scenario_CI_BDIFOOF_B3 = 52;
-    i_level2scenario_CI_BDIFOOF_PAPPoC_B3 = 53;
-
-    %% Building on prevention portfolio:
-    i_portfolio2_ANC = 54;
-    i_portfolio2_BirthCoh = 55;
-    i_portfolio2_infacil = 56;
-    i_portfolio2_CommScr = 57;
-    i_portfolio2_IntSer = 58;
-    i_portfolio2_PoC = 59;
-    i_portfolio2_LA = 60;
-    i_portfolio2_Decent = 61;
-    i_portfolio2_Bepi = 62;
-    i_portfolio2_cure = 63;
-    %%i_portfolio2_TxAll = 106;
-    %% Level 3 portfolio:
-    i_portfolio2_CommScr_ANC = 64;
-    i_portfolio2_CommScr_BirthCoh = 65;
-    i_portfolio2_CommScr_infacil = 66;
-    i_portfolio2_CommScr_IntSer = 67;
-    i_portfolio2_CommScr_PoC = 68;
-    i_portfolio2_CommScr_LA = 69;
-    i_portfolio2_CommScr_Decent = 70;
-    i_portfolio2_CommScr_Bepi = 71;
-    i_portfolio2_CommScr_cure = 72;
-
-    %% Level 4 portfolio:
-    i_portfolio3_BirthCoh_ANC = 73;
-    i_portfolio3_BirthCoh_infacil = 74;
-    i_portfolio3_BirthCoh_IntSer = 75;
-    i_portfolio3_BirthCoh_PoC = 76;
-    i_portfolio3_BirthCoh_LA = 77;
-    i_portfolio3_BirthCoh_Decent = 78;
-    i_portfolio3_BirthCoh_Bepi = 79;
-    i_portfolio3_BirthCoh_cure = 80;
-
-    %% Level 5 portfolio:
-    i_portfolio4_FunctCure_ANC = 81;
-    i_portfolio4_FunctCure_infacil = 82;
-    i_portfolio4_FunctCure_IntSer = 83;
-    i_portfolio4_FunctCure_PoC = 84;
-    i_portfolio4_FunctCure_LA = 85;
-    i_portfolio4_FunctCure_Decent = 86;
-
-    %% Level 6 portfolio:
-    i_portfolio5_PoC_ANC = 87;
-    i_portfolio5_PoC_infacil = 88;
-    i_portfolio5_PoC_IntSer = 89;
-    i_portfolio5_PoC_LA = 90;
-    i_portfolio5_PoC_Decent = 91;
+    %% All values "-1": Status Quo scenario: Post-2025 all coverage (BD,HepB3,PAP,diagnosis,treatment) kept fixed at 2025 levles.
+    %% All values "0": Continued improvement - HepB3 and BD remain at current levels. PAP increases to 5% (2026-2030) of HVL. Treatment and diagnosis increase annually by region-specific rate
+    % i_scenario_ContImp = 2;         %% 
+    % i_scenario_ContImp_plusB3 = 3;  %% ContImp + HepB3 to 90% (or current coverage if higher) increasing T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3
+    % i_scenario_ContImp_plusBD_IF = 4;  %% ContImp + in-facility (IF) BD optimization: BD to IF ceiling in countries with BD at present
+    % i_scenario_ContImp_plusBD_OOF = 5;  %% ContImp + BD increases to also reach to 60% of non-facility births (BD introduced in non-BD countries).
+    % i_scenario_ContImp_plusBD_IF_OOF = 6;  %% ContImp + combined IF/OOF BD.
+    % i_scenario_ContImp_plusPAP_HVL_targeted = 7;  %% ContImp + X% PAP coverage of high VL (X%=access to VL monitoring). 
+    % i_scenario_ContImp_plusPAP_PoC = 8;  %% ContImp + PoC test to determine PAP eligibility. Assume 90% sensitivity, and 90% specificity.
+    % i_scenario_ContImp_plusPAP_all = 9;  %% ContImp + PAP ANC-1 coverage of all pregnant women (HVL+LVL)
+    % i_scenario_ContImp_plusDx_ANCscreening = 10;  %% ContImp with additional diagnosis among pregnant women during ANC (ANC-1 capped at HIV screening %)
+    % i_scenario_ContImp_plusDx_BirthCohort = 11;  %% ContImp with additional diagnosis through birth cohort screening (those born within 5 years of country introduction of HepB3)
+    % i_scenario_ContImp_plusDx_IFscreening = 12; %% ContImp with diagnosis through in-facility screening (e.g. acute care). Use WHO 
+    % i_scenario_ContImp_plusDx_CommunityScreening = 13; %% ContImp with additional diagnosis through (realistic) community screening similar to PROLIFICA.
+    % %%i_scenario_ContImp_plusDx_CommunityScreening_perfect = 14; %% ContImp with additional diagnosis through perfect community screening.
+    % i_scenario_ContImp_plusDx_IntegratedServices = 14;  %% CompInt with integrated services (TBD?)
+    % i_scenario_ContImp_plusTx_PoCeligibility = 15; %% CompInt with PoC treatment eligibility 
+    % i_scenario_ContImp_plusTx_treatall = 16;
+    % i_scenario_ContImp_plusTx_LA = 17;
+    % i_scenario_ContImp_plusDecentralisedDxTx = 18;
+    % i_scenario_ContImp_plusTx_cure_Bepi = 19;
+    % i_scenario_ContImp_plusTx_cure_improved = 20;
+    % 
+    % i_scenario_CI_B3_BDIF = 21;
+    % i_scenario_CI_B3_BDOOF = 22;
+    % i_scenario_CI_B3_BDIFOOF = 23;
+    % i_scenario_CI_B3_BDIFOOF_PAPHVL = 24;
+    % i_scenario_CI_B3_BDIFOOF_PAPPoC = 25;
+    % i_scenario_CI_B3_BDIFOOF_PAPall = 26;
+    % i_scenario_CI_B3_BDIFOOF_PAPall_ANC = 27;
+    % i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh = 28;
+    % i_scenario_CI_B3_BDIFOOF_PAPall_infacil = 29;
+    % i_scenario_CI_B3_BDIFOOF_PAPall_CommScr = 30;
+    % %%i_scenario_CI_B3_BDIFOOF_PAPall_CommScr100 = 32;
+    % i_scenario_CI_B3_BDIFOOF_PAPall_IntSer = 31;
+    % i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_PoC = 32;
+    % i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_TxAll = 33;
+    % i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_LA = 34;
+    % i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_Decent = 35;
+    % i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_PoC_Bepi = 36;
+    % i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_PoC_cure = 37;
+    % 
 
 
-    %% looking for package to reduce mortality:
-    i_portfolio_CI_B3_BDIFOOF_PAPall_ANC = 100;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_BirthCoh = 101;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_infacil = 102;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr = 103;
-    %%i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr100 = 32;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_IntSer = 104;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_PoC = 105;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_TxAll = 106;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_LA = 107;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_Decent = 108;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_Bepi = 109;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_cure = 110;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_ANC = 111;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_BirthCoh = 112;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_infacil = 113;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_IntSer = 114;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_PoC = 115;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll = 116;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_LA = 117;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_Decent = 118;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_Bepi = 119;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_cure = 120;
 
-    %
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_ANC = 121;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_BirthCoh = 122;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_infacil = 123;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_IntSer = 124;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_LA = 125;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_Decent = 126;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_Bepi = 127;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure = 128;
-
-    %
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_ANC = 129;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_BirthCo = 130;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_infacil = 131;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_IntSer = 132;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_LA = 133;
-    i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_Decent = 134;
 
 
     %% POJECIE W FIZYCE
-    i_GHS_SQ = 6001;  %% Post-2025 all coverage (BD,HepB3,PAP,diagnosis,treatment) kept fixed at 2025 levles.
-    i_GHS_ContImp = 6002;         %% Continued improvement - HepB3 and BD remain at current levels. PAP increases to 5% (2026-2030) of HVL. Treatment and diagnosis increase annually by region-specific rate
-    i_GHS_ContImp_plusB3 = 6003;  %% ContImp + HepB3 to 90% (or current coverage if higher) increasing T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3
-    i_GHS_ContImp_plusBD_IF = 6004;  %% ContImp + in-facility (IF) BD optimization: BD to IF ceiling in countries with BD at present
-    i_GHS_ContImp_plusBD_OOF = 6005;  %% ContImp + BD increases to also reach to 60% of non-facility births (BD introduced in non-BD countries).
-    i_GHS_ContImp_plusPAP_HVL_targeted = 6006;  %% ContImp + X% PAP coverage of high VL (X%=access to VL monitoring). 
-    i_GHS_ContImp_plusPAP_PoC = 6007;  %% ContImp + PoC test to determine PAP eligibility. Assume 90% sensitivity, and 90% specificity.
-    i_GHS_ContImp_plusB3_IF = 6008;
-    i_GHS_ContImp_plusB3_OOF = 6009;
-    i_GHS_ContImp_plusB3_PAPHVL = 6010;
-    i_GHS_ContImp_plusB3_PAPPoC = 6011; 
-    i_GHS_ContImp_plusIF_OOF = 6012; 
-    i_GHS_ContImp_plusIF_PAPHVL = 6013; 
-    i_GHS_ContImp_plusIF_PAPPoC = 6014; 
-    i_GHS_ContImp_plusOOF_PAPHVL = 6015; 
-    i_GHS_ContImp_plusOOF_PAPPoC = 6016;
-    %% Level 3:
-    i_GHS_ContImp_plusB3_IF_OOF = 6017;
-    i_GHS_ContImp_plusB3_IF_PAPHVL = 6018;
-    i_GHS_ContImp_plusB3_IF_PAPPoC = 6019;
-    i_GHS_ContImp_plusB3_OOF_PAPHVL = 6020;
-    i_GHS_ContImp_plusB3_OOF_PAPPoC = 6021;
-    i_GHS_ContImp_plusIF_OOF_PAPHVL = 6022;
-    i_GHS_ContImp_plusIF_OOF_PAPPoC = 6023;
-
-    %% Level 4:
-    i_GHS_ContImp_plusB3_IF_OOF_PAPHVL = 6024;
-    i_GHS_ContImp_plusB3_IF_OOF_PAPPoC = 6025;
-
-    %%i_pfolio_B3_BDIFOOF_PAPall_CScr_TxAll_cure_BirthCo = 130;
-
-    %% Testing:
-    % TEST_i_scenario_ContImp_plusTx_cure_Bepi = 100;
-    % TEST_i_scenario_ContImp_plusTx_cure_improved = 101;
-    % TEST_i_scenario_ContImp_plusTx_cure_Bepi_BirthCohort = 102;
-    % TEST_i_scenario_ContImp_plusTx_cure_improved_ANC = 103;
-    % TEST_i_scenario_ContImp_plusTx_cure_improved_CommScr = 104;
+    % i_GHS_SQ = 6001;  %% Post-2025 all coverage (BD,HepB3,PAP,diagnosis,treatment) kept fixed at 2025 levles.
+    % i_GHS_ContImp = 6002;         %% Continued improvement - HepB3 and BD remain at current levels. PAP increases to 5% (2026-2030) of HVL. Treatment and diagnosis increase annually by region-specific rate
+    % i_GHS_ContImp_plusB3 = 6003;  %% ContImp + HepB3 to 90% (or current coverage if higher) increasing T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3
+    % i_GHS_ContImp_plusBD_IF = 6004;  %% ContImp + in-facility (IF) BD optimization: BD to IF ceiling in countries with BD at present
+    % i_GHS_ContImp_plusBD_OOF = 6005;  %% ContImp + BD increases to also reach to 60% of non-facility births (BD introduced in non-BD countries).
+    % i_GHS_ContImp_plusPAP_HVL_targeted = 6006;  %% ContImp + X% PAP coverage of high VL (X%=access to VL monitoring). 
+    % i_GHS_ContImp_plusPAP_PoC = 6007;  %% ContImp + PoC test to determine PAP eligibility. Assume 90% sensitivity, and 90% specificity.
+    % i_GHS_ContImp_plusB3_IF = 6008;
+    % i_GHS_ContImp_plusB3_OOF = 6009;
+    % i_GHS_ContImp_plusB3_PAPHVL = 6010;
+    % i_GHS_ContImp_plusB3_PAPPoC = 6011; 
+    % i_GHS_ContImp_plusIF_OOF = 6012; 
+    % i_GHS_ContImp_plusIF_PAPHVL = 6013; 
+    % i_GHS_ContImp_plusIF_PAPPoC = 6014; 
+    % i_GHS_ContImp_plusOOF_PAPHVL = 6015; 
+    % i_GHS_ContImp_plusOOF_PAPPoC = 6016;
+    % %% Level 3:
+    % i_GHS_ContImp_plusB3_IF_OOF = 6017;
+    % i_GHS_ContImp_plusB3_IF_PAPHVL = 6018;
+    % i_GHS_ContImp_plusB3_IF_PAPPoC = 6019;
+    % i_GHS_ContImp_plusB3_OOF_PAPHVL = 6020;
+    % i_GHS_ContImp_plusB3_OOF_PAPPoC = 6021;
+    % i_GHS_ContImp_plusIF_OOF_PAPHVL = 6022;
+    % i_GHS_ContImp_plusIF_OOF_PAPPoC = 6023;
+    % 
+    % %% Level 4:
+    % i_GHS_ContImp_plusB3_IF_OOF_PAPHVL = 6024;
+    % i_GHS_ContImp_plusB3_IF_OOF_PAPPoC = 6025;
 
     %% Possible options for HepB3 (scenario_HepB3)
-    I_HEPB3_WUENIC2025 = 100;  %% Fixed at WUENIC 2025
-    I_HEPB3_contimp = 101;      %% Possible increase beyond WUENIC2025 at a slow rate (currently 0).
-    I_HEPB3_WHOtarget = 102;        %% Increase to WHO target.
-
+    % I_HEPB3_WUENIC2025 = -1;  %% Fixed at WUENIC 2025
+    % I_HEPB3_contimp = 0;      %% Possible increase beyond WUENIC2025 at a slow rate (currently 0).
+    % I_HEPB3_WHOtarget = 1;        %% Increase to WHO target.
 
     %% Possible options for BD: different BD trends, changes in how BD is introduced etc.
-    I_BD_WUENIC2025 = 200;  %% Follow WUENIC2025 and after 2025 coverage remains at last (2025) value
-    I_BD_contimp = 201;  %% Possible increase beyond WUENIC2025 at a slow rate (currently 0). Introduction of BD to GAVI-approved countries
-    I_BD_IFexpansion = 202; %% BD increases to current in-facilility % (or current coverage if higher) in all countries with BD/GAVI-approved.
-    I_BD_OOFexpansion = 203; %% I_BD_IFexpansion with additional intervention to reach BD_OOF_coverage=60% of OOF births (e.g. CHW, MAP). BD introduced in countries without BD.
-    I_BD_IF_OOFexpansion = 204; %% Combining IF expansion + OOF 
+    % I_BD_WUENIC2025 = -1;  %% Follow WUENIC2025 and after 2025 coverage remains at last (2025) value
+    % I_BD_contimp = 0;  %% Possible increase beyond WUENIC2025 at a slow rate (currently 0). Introduction of BD to GAVI-approved countries
+    % I_BD_IFexpansion = 1; %% BD increases to current in-facilility % (or current coverage if higher) in all countries with BD/GAVI-approved.
+    % I_BD_OOFexpansion = 2; %% I_BD_IFexpansion with additional intervention to reach BD_OOF_coverage=60% of OOF births (e.g. CHW, MAP). BD introduced in countries without BD.
+    % I_BD_IF_OOFexpansion = 3; %% Combining IF expansion + OOF 
     
     %% Possible options for PAP (scenario_PAP variable): peripartum antiviral prophylaxis (PAP) treatment for HBsAg+ mothers (treat all, treat high VL etc).
-    I_PAP_SQ = 300;      %% No PAP unless already present.
-    I_PAP_HVL_contimp = 301; %% Increase PAP to 20% of HVL unless already present.
-    I_PAP_HVL_targeted = 302; %% Increase PAP to X% of HVL unless already present (X% placeholder but will be based on VL testing availability).
-    I_PAP_PoC = 303;      %% Eligibility based on PoC test with given sensitivity, specificity and (globally constant) coverage.
+    % I_PAP_SQ = -1;      %% No PAP unless already present.
+    % I_PAP_HVL_contimp = 0; %% Increase PAP to 20% of HVL unless already present.
+    % I_PAP_HVL_targeted = 1; %% Increase PAP to X% of HVL unless already present (X% placeholder but will be based on VL testing availability).
+    % I_PAP_PoC = 2;      %% Eligibility based on PoC test with given sensitivity, specificity and (globally constant) coverage.
     %%I_PAP_all = 304; %% All eligible (no VL criteria). Uptake to national ANC-1 value.
     
     %% scenario_Treatment: governs how treatment happens:
     % Modified by treat-all, introduction of PoC HBcrAg, PoC ALT tests, 
-    I_TREAT = struct('SQ', 400,...  %% Current treatment (Capped at most recent treatemnt data - currently Polaris 2025).
-        'continuedimprovement', 401,...     % 'HBV: Immune Tolerant' : HBeAg+ with very high HBV DNA (>1e6IU/ml), normal ALT
-        'IFscreening', 402,...
-        'PoCeligibility', 403,...
-        'universal', 406,... %% Not currently used
-        'LA', 404,...
-        'decentralised', 405,...
-        'IFscreening_universal', 408,...
-        'LA_universal', 409,...
-        'decentralised_universal', 410,...
-        'PoCeligibility_IFscreening', 411,...
-        'PoCeligibility_LA', 412,...
-        'PoCeligibility_decentralised', 413);
-    I_CURE = struct('NoCure', 501,...
-        'Bepi', 502,...
-        'future_funct_cure', 503);
+    % I_TREAT = struct('SQ', -1,...  %% Current treatment (Capped at most recent treatemnt data - currently Polaris 2025).
+    %     'continuedimprovement', 0,...     % 'HBV: Immune Tolerant' : HBeAg+ with very high HBV DNA (>1e6IU/ml), normal ALT
+    %     'IFscreening', 402,...
+    %     'PoCeligibility', 403,...
+    %     'universal', 406,... %% Not currently used
+    %     'LA', 404,...
+    %     'decentralised', 405,...
+    %     'IFscreening_universal', 408,...
+    %     'LA_universal', 409,...
+    %     'decentralised_universal', 410,...
+    %     'PoCeligibility_IFscreening', 411,...
+    %     'PoCeligibility_LA', 412,...
+    %     'PoCeligibility_decentralised', 413);
+    % I_CURE = struct('SQ', -1,...
+    %     'NoCure', 0,...
+    %     'Bepi', 502,...
+    %     'future_funct_cure', 503);
 
     
     % TUTAJ:
-    num_scenarios = 6025;
-    start_scenario = 6001;
-    %%num_scenarios = 134;
-    %num_scenarios = 37;
-    %%start_scenario = 129;
-    %start_scenario = 121;
+    start_scenario = 1;
+    num_scenarios = height(scenarios_to_run);
+    %num_scenarios = 6025;
 
     %%assert(ismember(sensitivity_analysis,{'default','infant_100','treat_medium','treat_high'}))
 
@@ -291,17 +186,19 @@ function country_level_analyses(sensitivity_analysis,...
     %%label_array = cell(1,num_scenarios);
     scenario_hours_vec = repmat(duration(0,0,0),1,num_scenarios);
 
-    
+    BD_coverage_to_print = [];
+    HepB3_coverage_to_print = [];
+    PAP_coverage_to_print = [];
 
     for scenario_num = start_scenario:num_scenarios
-    %%for scenario_num = [3,9,10]
+        
+        this_scenario = scenarios_to_run(scenario_num,:);
+        
         % Make a copy of "Prog" for the given scenario - we can change
         % Prog_scenario in this loop if needed.
         Prog_scenario = Prog;
 
         begin_time_scenario = datetime('now');
-        %%scenario = ListOfScenarios{scenario_num};
-        %disp(scenario)
         disp(append('The "',num2str(scenario_num),'" scenario (run number ',stochas_run_str,') started at ',string(begin_time_scenario)));
         %%diary off
         %%diary(fullfile(basedir,'outputs',filename_diaries))
@@ -730,1087 +627,375 @@ function country_level_analyses(sensitivity_analysis,...
             %%% Set up scenarios:
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% TUTAJ:
+            scenario_BD = this_scenario.BD;
+            scenario_HepB3 = this_scenario.HepB3;
+            scenario_PAP = this_scenario.PAP;
             
+            scenario_TxEligibility = this_scenario.TxEligibility;
+            scenario_TxType = this_scenario.TxType;
+            scenario_FunctCure = this_scenario.FunctionalCure;
             
 
+            % if (this_scenario.TxEligibility==0 || this_scenario.TxEligibility==-1)
+            %     scenario_TxEligibility = "Current";
+            % elseif (this_scenario.TxEligibility==1)
+            %     scenario_TxEligibility = "PoC";
+            % elseif (this_scenario.TxEligibility==2)
+            %     scenario_TxEligibility = "Universal";
+            % end
             
        
             %% For each scenario we determine which intervention "levers" are used.
-            switch scenario_num
-                case i_scenario_SQ     %% WUENIC 2025 BD+HepB3, 2016 treatment, no new interventions. Addresses - how have changes in BD+Hep B3 coverage impacted result?
-                    scenario_BD = I_BD_WUENIC2025;
-                    scenario_HepB3 = I_HEPB3_WUENIC2025;
-                    scenario_PAP = I_PAP_SQ;
-                    scenario_Treatment = I_TREAT.SQ;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_scenario_ContImp    %% Continued improvement - BD can increase (+ starts up in GAVI-approved countries). HepB3 can in crease
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_scenario_ContImp_plusB3     %% Hep B3 increases to 90% 2026-2029 (T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3)
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";                    
-                case i_scenario_ContImp_plusBD_IF     %% BD increases - increasing IF coverage
-                    scenario_BD = I_BD_IFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_scenario_ContImp_plusBD_OOF     %% BD increases - increasing OOF coverage
-                    scenario_BD = I_BD_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_scenario_ContImp_plusBD_IF_OOF     %% BD increases - increasing IF+OOF coverage
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_scenario_ContImp_plusPAP_HVL_targeted     %% ContImp+ PAP for HVL only, capped at level of availability of VL testing.
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_targeted;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_scenario_ContImp_plusPAP_PoC     %% ContImp+ PAP eligibility through PoC test.
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_scenario_ContImp_plusPAP_all     %% ContImp+ PAP eligibility through PoC test.
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_all;  %% PAP available to all pregnant women regardless of VL
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                %% ContImp with additional diagnosis among pregnant women during ANC (ANC-1 capped at HIV screening %)
-                case i_scenario_ContImp_plusDx_ANCscreening
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "ANC screening";  
-                 %% ContImp with additional diagnosis through birth cohort screening (those born within 5 years of country introduction of HepB3)
-                case i_scenario_ContImp_plusDx_BirthCohort
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Birth cohort screening";  
-                case i_scenario_ContImp_plusDx_IFscreening
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.IFscreening;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                %% ContImp with additional diagnosis through (realistic) community screening similar to PROLIFICA.
-                case i_scenario_ContImp_plusDx_CommunityScreening
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";  
-                %% ContImp with additional diagnosis through perfect community screening - currently removed
-                % case i_scenario_ContImp_plusDx_CommunityScreening_perfect
-                %     scenario_BD = I_BD_contimp;
-                %     scenario_HepB3 = I_HEPB3_contimp;
-                %     scenario_PAP = I_PAP_HVL_contimp;
-                %     scenario_Treatment = I_TREAT.continuedimprovement;
-                %     scenario_FunctCure = I_CURE.NoCure;
-                %     scenario_AddScreenIntervention = "Perfect community screening";  
-                %% CompInt with integrated services (TBD?)
-                case i_scenario_ContImp_plusDx_IntegratedServices
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Integrated services";  
-                %% CompInt with PoC treatment eligibility 
-                case i_scenario_ContImp_plusTx_PoCeligibility
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                case i_scenario_ContImp_plusTx_treatall
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                %% Long-acting treatment available:
-                case i_scenario_ContImp_plusTx_LA
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.LA;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                %% Decentralised testing and treatment:
-                case i_scenario_ContImp_plusDecentralisedDxTx
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.decentralised;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                %% Bepi-like cure available:
-                case i_scenario_ContImp_plusTx_cure_Bepi
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.Bepi;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                %% Better-than-Bepi cure available:
-                case i_scenario_ContImp_plusTx_cure_improved
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                case i_scenario_CI_B3_BDIF
-                    scenario_BD = I_BD_IFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                case i_scenario_CI_B3_BDOOF
-                    scenario_BD = I_BD_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                case i_scenario_CI_B3_BDIFOOF
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                case i_scenario_CI_B3_BDIFOOF_PAPHVL 
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_targeted;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_scenario_CI_B3_BDIFOOF_PAPPoC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                case i_scenario_CI_B3_BDIFOOF_PAPall
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";  
-                case i_scenario_CI_B3_BDIFOOF_PAPall_ANC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "ANC screening";  
-                case i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Birth cohort screening";
-                case i_scenario_CI_B3_BDIFOOF_PAPall_infacil
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.IFscreening;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_scenario_CI_B3_BDIFOOF_PAPall_CommScr
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                % case i_scenario_CI_B3_BDIFOOF_PAPall_CommScr100
-                %     scenario_BD = I_BD_IF_OOFexpansion;
-                %     scenario_HepB3 = I_HEPB3_WHOtarget;
-                %     scenario_PAP = I_PAP_all;
-                %     scenario_Treatment = I_TREAT.continuedimprovement;
-                %     scenario_FunctCure = I_CURE.NoCure;
-                %     scenario_AddScreenIntervention = "Perfect community screening";
-                case i_scenario_CI_B3_BDIFOOF_PAPall_IntSer
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Integrated services";
-                case i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_PoC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Birth cohort screening";  
-                case i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_TxAll
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Birth cohort screening";  
-                case i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_LA
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.LA;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Birth cohort screening";  
-                case i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_Decent
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.decentralised;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Birth cohort screening";  
-                case i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_PoC_Bepi
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.Bepi;
-                    scenario_AddScreenIntervention = "Birth cohort screening";  
-                case i_scenario_CI_B3_BDIFOOF_PAPall_BirthCoh_PoC_cure
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Birth cohort screening";
+            % switch scenario_num
+            %     case i_scenario_SQ     %% WUENIC 2025 BD+HepB3, 2016 treatment, no new interventions. Addresses - how have changes in BD+Hep B3 coverage impacted result?
+            %         scenario_BD = I_BD_WUENIC2025;
+            %         scenario_HepB3 = I_HEPB3_WUENIC2025;
+            %         scenario_PAP = I_PAP_SQ;
+            %         scenario_Treatment = I_TREAT.SQ;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";
+            %     case i_scenario_ContImp    %% Continued improvement - BD can increase (+ starts up in GAVI-approved countries). HepB3 can in crease
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";
+            %     case i_scenario_ContImp_plusB3     %% Hep B3 increases to 90% 2026-2029 (T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3)
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_WHOtarget;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";                    
+            %     case i_scenario_ContImp_plusBD_IF     %% BD increases - increasing IF coverage
+            %         scenario_BD = I_BD_IFexpansion;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";
+            %     case i_scenario_ContImp_plusBD_OOF     %% BD increases - increasing OOF coverage
+            %         scenario_BD = I_BD_OOFexpansion;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";
+            %     case i_scenario_ContImp_plusBD_IF_OOF     %% BD increases - increasing IF+OOF coverage
+            %         scenario_BD = I_BD_IF_OOFexpansion;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";
+            %     case i_scenario_ContImp_plusPAP_HVL_targeted     %% ContImp+ PAP for HVL only, capped at level of availability of VL testing.
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_targeted;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";
+            %     case i_scenario_ContImp_plusPAP_PoC     %% ContImp+ PAP eligibility through PoC test.
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_PoC;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";
+            %     case i_scenario_ContImp_plusPAP_all     %% ContImp+ PAP eligibility through PoC test.
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_all;  %% PAP available to all pregnant women regardless of VL
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";  
+            %     %% ContImp with additional diagnosis among pregnant women during ANC (ANC-1 capped at HIV screening %)
+            %     case i_scenario_ContImp_plusDx_ANCscreening
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "ANC screening";  
+            %      %% ContImp with additional diagnosis through birth cohort screening (those born within 5 years of country introduction of HepB3)
+            %     case i_scenario_ContImp_plusDx_BirthCohort
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "Birth cohort screening";  
+            %     case i_scenario_ContImp_plusDx_IFscreening
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.IFscreening;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";  
+            %     %% ContImp with additional diagnosis through (realistic) community screening similar to PROLIFICA.
+            %     case i_scenario_ContImp_plusDx_CommunityScreening
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "Community screening";  
+            %     %% ContImp with additional diagnosis through perfect community screening - currently removed
+            %     % case i_scenario_ContImp_plusDx_CommunityScreening_perfect
+            %     %     scenario_BD = I_BD_contimp;
+            %     %     scenario_HepB3 = I_HEPB3_contimp;
+            %     %     scenario_PAP = I_PAP_HVL_contimp;
+            %     %     scenario_Treatment = I_TREAT.continuedimprovement;
+            %     %     scenario_FunctCure = I_CURE.NoCure;
+            %     %     scenario_AddScreenIntervention = "Perfect community screening";  
+            %     %% CompInt with integrated services (TBD?)
+            %     case i_scenario_ContImp_plusDx_IntegratedServices
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "Integrated services";  
+            %     %% CompInt with PoC treatment eligibility 
+            %     case i_scenario_ContImp_plusTx_PoCeligibility
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.PoCeligibility;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";  
+            %     case i_scenario_ContImp_plusTx_treatall
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.universal;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";  
+            %     %% Long-acting treatment available:
+            %     case i_scenario_ContImp_plusTx_LA
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.LA;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";  
+            %     %% Decentralised testing and treatment:
+            %     case i_scenario_ContImp_plusDecentralisedDxTx
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.decentralised;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";  
+            %     %% Bepi-like cure available:
+            %     case i_scenario_ContImp_plusTx_cure_Bepi
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.Bepi;
+            %         scenario_AddScreenIntervention = "No additional screening";  
+            %     %% Better-than-Bepi cure available:
+            %     case i_scenario_ContImp_plusTx_cure_improved
+            %         scenario_BD = I_BD_contimp;
+            %         scenario_HepB3 = I_HEPB3_contimp;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.future_funct_cure;
+            %         scenario_AddScreenIntervention = "No additional screening";  
+            %     case i_scenario_CI_B3_BDIF
+            %         scenario_BD = I_BD_IFexpansion;
+            %         scenario_HepB3 = I_HEPB3_WHOtarget;
+            %         scenario_PAP = I_PAP_HVL_contimp;
+            %         scenario_Treatment = I_TREAT.continuedimprovement;
+            %         scenario_FunctCure = I_CURE.NoCure;
+            %         scenario_AddScreenIntervention = "No additional screening";  
 
-                %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-		%% Level 2/3 prevention: SERNIK    
-                case i_level2scenario_CI_BDIFOOF_PAPHVL
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_targeted;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_level2scenario_CI_BDIFOOF_PAPPoC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_level2scenario_CI_BDIFOOF_B3
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_level2scenario_CI_BDIFOOF_PAPPoC_B3
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-		%% NAUKA:
-                case i_portfolio2_ANC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "ANC screening";
-                case i_portfolio2_BirthCoh
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Birth cohort screening";
-                case i_portfolio2_infacil
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.IFscreening;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio2_CommScr
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio2_IntSer
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Integrated services";
-                case i_portfolio2_PoC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio2_LA
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.LA;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio2_Decent
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.decentralised;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio2_Bepi
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.Bepi;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio2_cure
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "No additional screening";
-
-		    %% Level 3 NAUKA:
-                case i_portfolio2_CommScr_ANC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening AND ANC screening";
-                case i_portfolio2_CommScr_BirthCoh
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-                case i_portfolio2_CommScr_infacil
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.IFscreening;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio2_CommScr_IntSer
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening AND Integrated services";
-                case i_portfolio2_CommScr_PoC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio2_CommScr_LA
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.LA;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio2_CommScr_Decent
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.decentralised;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio2_CommScr_Bepi
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.Bepi;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio2_CommScr_cure
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening";
-
-		%% Level 4 portfolio:
-		%% Level 4 NAUKA:
-                case i_portfolio3_BirthCoh_ANC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening AND ANC screening";
-                case i_portfolio3_BirthCoh_infacil
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.IFscreening;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-                case i_portfolio3_BirthCoh_IntSer
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening AND Integrated services";
-                case i_portfolio3_BirthCoh_PoC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-                case i_portfolio3_BirthCoh_LA
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.LA;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-                case i_portfolio3_BirthCoh_Decent
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.decentralised;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-                case i_portfolio3_BirthCoh_Bepi
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.Bepi;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-                case i_portfolio3_BirthCoh_cure
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-
-		%% Level 5 portfolio:
-		%% Level 5 NAUKA:
-                case i_portfolio4_FunctCure_ANC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening AND ANC screening";
-                case i_portfolio4_FunctCure_infacil
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.IFscreening;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-                case i_portfolio4_FunctCure_IntSer
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening AND Integrated services";
-                case i_portfolio4_FunctCure_PoC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-                case i_portfolio4_FunctCure_LA
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.LA;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-                case i_portfolio4_FunctCure_Decent
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.decentralised;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-
-		%% Level 6 portfolio:
-		%% Level 6 NAUKA:
-    %% Level 6 portfolio:
-                case i_portfolio5_PoC_ANC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening AND ANC screening";
-                case i_portfolio5_PoC_infacil
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.PoCeligibility_IFscreening;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-                case i_portfolio5_PoC_IntSer
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening AND Integrated services";
-                case i_portfolio5_PoC_LA
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.PoCeligibility_LA;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-                case i_portfolio5_PoC_Decent
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.PoCeligibility_decentralised;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening AND Birth cohort screening";
-
-                
-                %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-                %% Portfolio:
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_ANC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "ANC screening";  
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_BirthCoh
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Birth cohort screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_infacil
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.IFscreening;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                % case i_scenario_CI_B3_BDIFOOF_PAPall_CommScr100
-                %     scenario_BD = I_BD_IF_OOFexpansion;
-                %     scenario_HepB3 = I_HEPB3_WHOtarget;
-                %     scenario_PAP = I_PAP_all;
-                %     scenario_Treatment = I_TREAT.continuedimprovement;
-                %     scenario_FunctCure = I_CURE.NoCure;
-                %     scenario_AddScreenIntervention = "Perfect community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_IntSer
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Integrated services";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_PoC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_TxAll
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_LA
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.LA;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_Decent
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.decentralised;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_Bepi
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.Bepi;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_cure
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_ANC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "ANC screening AND Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_BirthCoh
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Birth cohort screening AND Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_infacil
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.IFscreening;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_IntSer
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Integrated services AND Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_PoC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.PoCeligibility;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_LA
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.LA;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_Decent
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.decentralised;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_Bepi
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.Bepi;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_cure
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening";
-%%
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_ANC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "ANC screening AND Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_BirthCoh
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Birth cohort screening AND Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_infacil
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.IFscreening_universal;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_IntSer
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Integrated services AND Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_LA
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.LA_universal;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_Decent
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.decentralised_universal;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_Bepi
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.Bepi;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening";
-%%
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_ANC
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "ANC screening AND Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_BirthCo
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Birth cohort screening AND Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_infacil
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.IFscreening_universal;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_IntSer
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.universal;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Integrated services AND Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_LA
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.LA_universal;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening";
-                case i_portfolio_CI_B3_BDIFOOF_PAPall_CommScr_TxAll_cure_Decent
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_all;
-                    scenario_Treatment = I_TREAT.decentralised_universal;
-                    scenario_FunctCure = I_CURE.future_funct_cure;
-                    scenario_AddScreenIntervention = "Community screening";
 
                 %% POJECIE W FIZYCE
-                case i_GHS_SQ     %% WUENIC 2025 BD+HepB3, 2016 treatment, no new interventions. Addresses - how have changes in BD+Hep B3 coverage impacted result?
-                    scenario_BD = I_BD_WUENIC2025;
-                    scenario_HepB3 = I_HEPB3_WUENIC2025;
-                    scenario_PAP = I_PAP_SQ;
-                    scenario_Treatment = I_TREAT.SQ;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp    %% Continued improvement - BD can increase (+ starts up in GAVI-approved countries). HepB3 can in crease
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusB3     %% Hep B3 increases to 90% 2026-2029 (T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3)
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusBD_IF     %% BD increases - increasing IF coverage
-                    scenario_BD = I_BD_IFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusBD_OOF     %% BD increases - increasing OOF coverage
-                    scenario_BD = I_BD_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusPAP_HVL_targeted     %% ContImp+ PAP for HVL only, capped at level of availability of VL testing.
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_targeted;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusPAP_PoC     %% ContImp+ PAP eligibility through PoC test.
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                %% LEVEL 2:
-                case i_GHS_ContImp_plusB3_IF
-                    scenario_BD = I_BD_IFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";                    
-                case i_GHS_ContImp_plusB3_OOF
-                    scenario_BD = I_BD_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";                    
-                case i_GHS_ContImp_plusB3_PAPHVL     %% Hep B3 increases to 90% 2026-2029 (T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3)
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_targeted;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";                    
-                case i_GHS_ContImp_plusB3_PAPPoC     %% Hep B3 increases to 90% 2026-2029 (T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3)
-                    scenario_BD = I_BD_contimp;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";                    
-                case i_GHS_ContImp_plusIF_OOF     %% BD increases - increasing IF+OOF coverage
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusIF_PAPHVL
-                    scenario_BD = I_BD_IFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_targeted;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusIF_PAPPoC
-                    scenario_BD = I_BD_IFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusOOF_PAPHVL     %% BD increases - increasing OOF coverage
-                    scenario_BD = I_BD_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_targeted;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusOOF_PAPPoC     %% BD increases - increasing OOF coverage
-                    scenario_BD = I_BD_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                %% Level 3:
-                case i_GHS_ContImp_plusB3_IF_OOF     %% BD increases - increasing IF+OOF coverage
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_contimp;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusB3_IF_PAPHVL     %% BD increases - increasing IF coverage
-                    scenario_BD = I_BD_IFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_targeted;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusB3_IF_PAPPoC     %% BD increases - increasing IF coverage
-                    scenario_BD = I_BD_IFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusB3_OOF_PAPHVL     %% BD increases - increasing OOF coverage
-                    scenario_BD = I_BD_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_targeted;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusB3_OOF_PAPPoC     %% BD increases - increasing OOF coverage
-                    scenario_BD = I_BD_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";     
-               case i_GHS_ContImp_plusIF_OOF_PAPHVL     %% BD increases - increasing IF+OOF coverage
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_HVL_targeted;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-               case i_GHS_ContImp_plusIF_OOF_PAPPoC     %% BD increases - increasing IF+OOF coverage
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_contimp;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusB3_IF_OOF_PAPHVL     %% BD increases - increasing IF+OOF coverage
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_HVL_targeted;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";
-                case i_GHS_ContImp_plusB3_IF_OOF_PAPPoC     %% BD increases - increasing IF+OOF coverage
-                    scenario_BD = I_BD_IF_OOFexpansion;
-                    scenario_HepB3 = I_HEPB3_WHOtarget;
-                    scenario_PAP = I_PAP_PoC;
-                    scenario_Treatment = I_TREAT.continuedimprovement;
-                    scenario_FunctCure = I_CURE.NoCure;
-                    scenario_AddScreenIntervention = "No additional screening";     
+               %  case i_GHS_SQ     %% WUENIC 2025 BD+HepB3, 2016 treatment, no new interventions. Addresses - how have changes in BD+Hep B3 coverage impacted result?
+               %      scenario_BD = I_BD_WUENIC2025;
+               %      scenario_HepB3 = I_HEPB3_WUENIC2025;
+               %      scenario_PAP = I_PAP_SQ;
+               %      scenario_Treatment = I_TREAT.SQ;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp    %% Continued improvement - BD can increase (+ starts up in GAVI-approved countries). HepB3 can in crease
+               %      scenario_BD = I_BD_contimp;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_HVL_contimp;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusB3     %% Hep B3 increases to 90% 2026-2029 (T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3)
+               %      scenario_BD = I_BD_contimp;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_HVL_contimp;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusBD_IF     %% BD increases - increasing IF coverage
+               %      scenario_BD = I_BD_IFexpansion;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_HVL_contimp;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusBD_OOF     %% BD increases - increasing OOF coverage
+               %      scenario_BD = I_BD_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_HVL_contimp;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusPAP_HVL_targeted     %% ContImp+ PAP for HVL only, capped at level of availability of VL testing.
+               %      scenario_BD = I_BD_contimp;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_HVL_targeted;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusPAP_PoC     %% ContImp+ PAP eligibility through PoC test.
+               %      scenario_BD = I_BD_contimp;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_PoC;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  %% LEVEL 2:
+               %  case i_GHS_ContImp_plusB3_IF
+               %      scenario_BD = I_BD_IFexpansion;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_HVL_contimp;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";                    
+               %  case i_GHS_ContImp_plusB3_OOF
+               %      scenario_BD = I_BD_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_HVL_contimp;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";                    
+               %  case i_GHS_ContImp_plusB3_PAPHVL     %% Hep B3 increases to 90% 2026-2029 (T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3)
+               %      scenario_BD = I_BD_contimp;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_HVL_targeted;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";                    
+               %  case i_GHS_ContImp_plusB3_PAPPoC     %% Hep B3 increases to 90% 2026-2029 (T_INTERVENTION_START_HepB3-T_INTERVENTION_END_HepB3)
+               %      scenario_BD = I_BD_contimp;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_PoC;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";                    
+               %  case i_GHS_ContImp_plusIF_OOF     %% BD increases - increasing IF+OOF coverage
+               %      scenario_BD = I_BD_IF_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_HVL_contimp;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusIF_PAPHVL
+               %      scenario_BD = I_BD_IFexpansion;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_HVL_targeted;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusIF_PAPPoC
+               %      scenario_BD = I_BD_IFexpansion;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_PoC;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusOOF_PAPHVL     %% BD increases - increasing OOF coverage
+               %      scenario_BD = I_BD_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_HVL_targeted;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusOOF_PAPPoC     %% BD increases - increasing OOF coverage
+               %      scenario_BD = I_BD_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_PoC;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  %% Level 3:
+               %  case i_GHS_ContImp_plusB3_IF_OOF     %% BD increases - increasing IF+OOF coverage
+               %      scenario_BD = I_BD_IF_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_HVL_contimp;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusB3_IF_PAPHVL     %% BD increases - increasing IF coverage
+               %      scenario_BD = I_BD_IFexpansion;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_HVL_targeted;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusB3_IF_PAPPoC     %% BD increases - increasing IF coverage
+               %      scenario_BD = I_BD_IFexpansion;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_PoC;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusB3_OOF_PAPHVL     %% BD increases - increasing OOF coverage
+               %      scenario_BD = I_BD_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_HVL_targeted;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusB3_OOF_PAPPoC     %% BD increases - increasing OOF coverage
+               %      scenario_BD = I_BD_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_PoC;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";     
+               % case i_GHS_ContImp_plusIF_OOF_PAPHVL     %% BD increases - increasing IF+OOF coverage
+               %      scenario_BD = I_BD_IF_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_HVL_targeted;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               % case i_GHS_ContImp_plusIF_OOF_PAPPoC     %% BD increases - increasing IF+OOF coverage
+               %      scenario_BD = I_BD_IF_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_contimp;
+               %      scenario_PAP = I_PAP_PoC;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusB3_IF_OOF_PAPHVL     %% BD increases - increasing IF+OOF coverage
+               %      scenario_BD = I_BD_IF_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_HVL_targeted;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";
+               %  case i_GHS_ContImp_plusB3_IF_OOF_PAPPoC     %% BD increases - increasing IF+OOF coverage
+               %      scenario_BD = I_BD_IF_OOFexpansion;
+               %      scenario_HepB3 = I_HEPB3_WHOtarget;
+               %      scenario_PAP = I_PAP_PoC;
+               %      scenario_Treatment = I_TREAT.continuedimprovement;
+               %      scenario_FunctCure = I_CURE.NoCure;
+               %      scenario_AddScreenIntervention = "No additional screening";     
 
-                %% Testing:
-                %% Bepi-like cure available:
-                % case TEST_i_scenario_ContImp_plusTx_cure_Bepi
-                %     scenario_BD = I_BD_contimp;
-                %     scenario_HepB3 = I_HEPB3_contimp;
-                %     scenario_PAP = I_PAP_HVL_contimp;
-                %     scenario_Treatment = I_TREAT.continuedimprovement;
-                %     scenario_FunctCure = I_CURE.Bepi;
-                %     scenario_AddScreenIntervention = "No additional screening";  
-                % %% Better-than-Bepi cure available:
-                % case TEST_i_scenario_ContImp_plusTx_cure_improved
-                %     scenario_BD = I_BD_contimp;
-                %     scenario_HepB3 = I_HEPB3_contimp;
-                %     scenario_PAP = I_PAP_HVL_contimp;
-                %     scenario_Treatment = I_TREAT.continuedimprovement;
-                %     scenario_FunctCure = I_CURE.future_funct_cure;
-                %     scenario_AddScreenIntervention = "No additional screening";  
-                % case TEST_i_scenario_ContImp_plusTx_cure_Bepi_BirthCohort
-                %     scenario_BD = I_BD_contimp;
-                %     scenario_HepB3 = I_HEPB3_contimp;
-                %     scenario_PAP = I_PAP_HVL_contimp;
-                %     scenario_Treatment = I_TREAT.continuedimprovement;
-                %     scenario_FunctCure = I_CURE.Bepi;
-                %     scenario_AddScreenIntervention = "Birth cohort screening";
-                % %% Better-than-Bepi cure available:
-                % case TEST_i_scenario_ContImp_plusTx_cure_improved_ANC
-                %     scenario_BD = I_BD_contimp;
-                %     scenario_HepB3 = I_HEPB3_contimp;
-                %     scenario_PAP = I_PAP_HVL_contimp;
-                %     scenario_Treatment = I_TREAT.continuedimprovement;
-                %     scenario_FunctCure = I_CURE.future_funct_cure;
-                %     scenario_AddScreenIntervention = "ANC screening";  
-                % case TEST_i_scenario_ContImp_plusTx_cure_improved_CommScr
-                %     scenario_BD = I_BD_contimp;
-                %     scenario_HepB3 = I_HEPB3_contimp;
-                %     scenario_PAP = I_PAP_HVL_contimp;
-                %     scenario_Treatment = I_TREAT.continuedimprovement;
-                %     scenario_FunctCure = I_CURE.future_funct_cure;
-                %     scenario_AddScreenIntervention = "Community screening";
-                otherwise
-                    disp("***ERROR - unknown scenario. Exiting")
-                    return  %% Exit the script.
-            end
+            %     otherwise
+            %         disp("***ERROR - unknown scenario. Exiting")
+            %         return  %% Exit the script.
+            % end
 
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% PARAMETERS FOR BD SCENARIOS:
@@ -1827,100 +1012,115 @@ function country_level_analyses(sensitivity_analysis,...
             coverage_BD_to_last_datapoint = BirthDose_wuenic2025;
             %% If expanding IF (I_BD_contimp, I_BD_IFexpansion, etc) this is the ceiling (so can't expand IF coverage further)
             in_facility_ceiling = GHO_infacilitybirthproportion_map(ISO)*BD_in_facility_acceptance_contimp;
+            if(strcmp(scenario_BD,"SQ"))
+                IF_future_xvals_vec = [year_last_BD_data, end_year_simul];
+                IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end)];
+            elseif(strcmp(scenario_BD,"ContImp") || strcmp(scenario_BD,"OOFexpansion") || strcmp(scenario_BD,"OOFexpansion90")) %% OOF expansion means in-facility coverage follows ContImp scenario.
+                %% Non-GAVI eligible countries (as of 2026) - do not get BD under ContImp scenario:
+                if(strcmp(scenario_BD,"ContImp") && Intervention_data_thiscountry.HasBDorGAVIeligible==0)
+                    IF_future_xvals_vec = [year_last_BD_data, CURRENT_TIME, end_year_simul];
+                    IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end), BirthDose_wuenic2025(end)];
+                else
+                    %% BD increases at a slow rate in countries which already have BD; increases to BD_in_facility_acceptance_contimp% of in-facility births in 
+                    %% Annual percentage point increase in Hep B3 (capped at 90%)
+                    annual_BDimprovement = Intervention_data_thiscountry.ContImp_BD_annual_increase;
+                    %% This is the BD coverage we would reach if the rate of increase is constant until end_year_simul.
+                    potential_bd_target = BirthDose_wuenic2025(end)+(end_year_simul-2025)*annual_BDimprovement;                        
 
-            switch scenario_BD
-                case I_BD_WUENIC2025  %% Status quo
-                    IF_future_xvals_vec = [year_last_BD_data, end_year_simul];
-                    IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end)];
-                case {I_BD_contimp,I_BD_OOFexpansion} %% OOF expansion means in-facility coverage follows ContImp scenario.
-                    %% Non-GAVI eligible countries (as of 2026) - do not get BD under ContImp scenario:
-                    if(scenario_BD==I_BD_contimp && Intervention_data_thiscountry.HasBDorGAVIeligible==0)
+                    %% For here and the IF/OOF scenarios we have to consider in_facility_ceiling, BirthDose_wuenic2025(end) and potential_bd_target.
+                    %% In particular we need to know the order of these 3 quantities (there are 3!=6 ways in which they can be ordered a<=b<=c)
+                    
+                    %% if wuenic>target or if wuenic>ceiling (4 permutations), then we stay at wuenic 
+                    if(BirthDose_wuenic2025(end)>=potential_bd_target || BirthDose_wuenic2025(end)>=in_facility_ceiling)
                         IF_future_xvals_vec = [year_last_BD_data, CURRENT_TIME, end_year_simul];
                         IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end), BirthDose_wuenic2025(end)];
-                    else
-                        %% BD increases at a slow rate in countries which already have BD; increases to BD_in_facility_acceptance_contimp% of in-facility births in 
-                        %% Annual percentage point increase in Hep B3 (capped at 90%)
-                        annual_BDimprovement = Intervention_data_thiscountry.ContImp_BD_annual_increase;
-                        %% This is the BD coverage we would reach if the rate of increase is constant until end_year_simul.
-                        potential_bd_target = BirthDose_wuenic2025(end)+(end_year_simul-2025)*annual_BDimprovement;                        
-
-                        %% For here and the IF/OOF scenarios we have to consider in_facility_ceiling, BirthDose_wuenic2025(end) and potential_bd_target.
-                        %% In particular we need to know the order of these 3 quantities (there are 3!=6 ways in which they can be ordered a<=b<=c)
-                        
-                        %% if wuenic>target or if wuenic>ceiling (4 permutations), then we stay at wuenic 
-                        if(BirthDose_wuenic2025(end)>=potential_bd_target || BirthDose_wuenic2025(end)>=in_facility_ceiling)
-                            IF_future_xvals_vec = [year_last_BD_data, CURRENT_TIME, end_year_simul];
-                            IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end), BirthDose_wuenic2025(end)];
-                        elseif(in_facility_ceiling>=potential_bd_target && potential_bd_target>BirthDose_wuenic2025(end))
-                            %% Keep increasing to potential_bd_target in 2100:
-                            IF_future_xvals_vec = [year_last_BD_data, CURRENT_TIME, end_year_simul];
-                            IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end), in_facility_ceiling];
-                        elseif(potential_bd_target>in_facility_ceiling && in_facility_ceiling>BirthDose_wuenic2025(end))
-                            %% Go to ceiling at t_ceiling and stay there until end_year_simul:
-                            %% Note that the elseif condition above means that potential_bd_target>BirthDose_wuenic2025(end), which forces annual_BDimprovement>0.
-                            years_BD_increase = floor((in_facility_ceiling-BirthDose_wuenic2025(end))/annual_BDimprovement);
-                            if(years_BD_increase==0)
-                                %% Takes at least one year (needed for country 42 IDN):
-                                years_BD_increase = 1;
-                            end
-                            t_reach_IF_target = CURRENT_TIME + years_BD_increase;
-                            fprintf("t_reach_IF_target = %6.4f annual_BDimprovement = %6.4f in_facility_ceiling=%6.4f BirthDose_wuenic2025(end)=%6.4f \n",t_reach_IF_target,annual_BDimprovement,in_facility_ceiling,BirthDose_wuenic2025(end))
-                            assert(t_reach_IF_target>CURRENT_TIME)
-                            if(t_reach_IF_target<end_year_simul)
-                                IF_future_xvals_vec = [year_last_BD_data, CURRENT_TIME, t_reach_IF_target, end_year_simul];
-                                IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end), in_facility_ceiling, in_facility_ceiling];
-                            else
-                                fprintf("***ERROR: this shouldn't occur!!! Exiting\n")
-                                return
-                            end
+                    elseif(in_facility_ceiling>=potential_bd_target && potential_bd_target>BirthDose_wuenic2025(end))
+                        %% Keep increasing to potential_bd_target in 2100:
+                        IF_future_xvals_vec = [year_last_BD_data, CURRENT_TIME, end_year_simul];
+                        IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end), in_facility_ceiling];
+                    elseif(potential_bd_target>in_facility_ceiling && in_facility_ceiling>BirthDose_wuenic2025(end))
+                        %% Go to ceiling at t_ceiling and stay there until end_year_simul:
+                        %% Note that the elseif condition above means that potential_bd_target>BirthDose_wuenic2025(end), which forces annual_BDimprovement>0.
+                        years_BD_increase = floor((in_facility_ceiling-BirthDose_wuenic2025(end))/annual_BDimprovement);
+                        if(years_BD_increase==0)
+                            %% Takes at least one year (needed for country 42 IDN):
+                            years_BD_increase = 1;
+                        end
+                        t_reach_IF_target = CURRENT_TIME + years_BD_increase;
+                        fprintf("t_reach_IF_target = %6.4f annual_BDimprovement = %6.4f in_facility_ceiling=%6.4f BirthDose_wuenic2025(end)=%6.4f \n",t_reach_IF_target,annual_BDimprovement,in_facility_ceiling,BirthDose_wuenic2025(end))
+                        assert(t_reach_IF_target>CURRENT_TIME)
+                        if(t_reach_IF_target<end_year_simul)
+                            IF_future_xvals_vec = [year_last_BD_data, CURRENT_TIME, t_reach_IF_target, end_year_simul];
+                            IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end), in_facility_ceiling, in_facility_ceiling];
+                        else
+                            fprintf("***ERROR: this shouldn't occur!!! Exiting\n")
+                            return
                         end
                     end
-                case {I_BD_IFexpansion, I_BD_IF_OOFexpansion}  %% Optimisation of in-facility BD
-
-                    %% Uncomment to filter out non-BD/non-Gavi eligble countries:
-                    % if(Intervention_data_thiscountry.HasBDorGAVIeligible==0)
-                    %     IF_future_xvals_vec = [CURRENT_TIME, T_INTERVENTION_START_BD, end_year_simul];
-                    %     IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end), BirthDose_wuenic2025(end)];
-                    % else
-                    %% Coverage up to % in-facility births, or current (2025 WUENIC) value - whichever is bigger.
-                    max_coverage = max(in_facility_ceiling,BirthDose_wuenic2025(end));
-                    assert(max_coverage<=1);
-                    %% Currently 5 year scale-up of BD.
-                    IF_future_xvals_vec = [year_last_BD_data, T_INTERVENTION_START_BD, T_INTERVENTION_END_BD, end_year_simul];
-                    IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end), max_coverage, max_coverage];
-
-                otherwise 
-                    disp("***ERROR - unknown scenario_BD for IF coverage. Exiting")
-                    return  %% Exit the script.
+                end
+            elseif(strcmp(scenario_BD,"IFexpansion") || strcmp(scenario_BD,"IF_OOFexpansion") || strcmp(scenario_BD,"IF_OOFexpansion90")) %% Optimisation of in-facility BD
+                %% Uncomment to filter out non-BD/non-Gavi eligble countries:
+                % if(Intervention_data_thiscountry.HasBDorGAVIeligible==0)
+                %     IF_future_xvals_vec = [CURRENT_TIME, T_INTERVENTION_START_BD, end_year_simul];
+                %     IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end), BirthDose_wuenic2025(end)];
+                % else
+                %% Coverage up to % in-facility births, or current (2025 WUENIC) value - whichever is bigger.
+                max_coverage = max(in_facility_ceiling,BirthDose_wuenic2025(end));
+                assert(max_coverage<=1);
+                %% Currently 5 year scale-up of BD.
+                IF_future_xvals_vec = [year_last_BD_data, T_INTERVENTION_START_BD, T_INTERVENTION_END_BD, end_year_simul];
+                IF_future_yvals_vec = [BirthDose_wuenic2025(end), BirthDose_wuenic2025(end), max_coverage, max_coverage];
+            else
+                disp("***ERROR - unknown scenario_BD for IF coverage. Exiting")
+                return  %% Exit the script.
             end
 
             %% Now repeat for OOF:
-            switch scenario_BD
-                case {I_BD_WUENIC2025,I_BD_contimp,I_BD_IFexpansion}
-                    %% No OOF (if existing Wuenic coverage means there is some OOF coverage this is included in IF_future_yvals_vec and we shouldn't double-count it here)
-                    OOF_future_xvals_vec = [year_last_BD_data, end_year_simul];
-                    OOF_future_yvals_vec = [0, 0];
-                case {I_BD_IF_OOFexpansion,I_BD_OOFexpansion} %% OOF expansion means in-facility coverage follows ContImp scenario.
-                    
-                    %% Coverage of OOF births:
-                    BD_OOF_coverage = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'BD_OOF_coverage'),:).Value;
-                    BD_OOF_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'BD_OOF_T_scaleup'),:).StartValue;
-                    BD_OOF_end = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'BD_OOF_T_scaleup'),:).EndValue;
-                    
-                    %% Note that in the IF code above we set the IF BD coverage to be BirthDose_wuenic2025(end) when (BirthDose_wuenic2025(end)>=in_facility_ceiling)
-                    %% So that means we are taking the "existing_OOF_coverage" to be in the IF_future_yvals_vec, and we need to subtract it from here.
-                    existing_OOF_coverage = max(0, BirthDose_wuenic2025(end)-in_facility_ceiling);
-                    
-                    %% Coverage of OOF births where denom is all births (IF+OOF)
-                    max_OOF_coverage_includingexisting = (1.0-GHO_infacilitybirthproportion_map(ISO))*BD_OOF_coverage;
-                    %% Coverage of OOF births (excluding existing, which are already in IF_future_yvals_vec):
-                    max_OOF_coverage = max(0, max_OOF_coverage_includingexisting-existing_OOF_coverage);
-                    OOF_future_xvals_vec = [year_last_BD_data, BD_OOF_start, BD_OOF_end, end_year_simul];
-                    OOF_future_yvals_vec = [0, 0, max_OOF_coverage, max_OOF_coverage];
+            if(strcmp(scenario_BD,"SQ") ||strcmp(scenario_BD,"ContImp") || strcmp(scenario_BD,"IFexpansion"))
+                %%case {I_BD_WUENIC2025,I_BD_contimp,I_BD_IFexpansion}
+                %% No OOF (if existing Wuenic coverage means there is some OOF coverage this is included in IF_future_yvals_vec and we shouldn't double-count it here)
+                OOF_future_xvals_vec = [year_last_BD_data, end_year_simul];
+                OOF_future_yvals_vec = [0, 0];
+            elseif(strcmp(scenario_BD,"OOFexpansion") || strcmp(scenario_BD,"IF_OOFexpansion"))  %% OOF expansion means in-facility coverage follows ContImp scenario.
+                %%case {I_BD_IF_OOFexpansion,I_BD_OOFexpansion} 
+                
+                %% Coverage of OOF births:
+                BD_OOF_coverage = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'BD_OOF_coverage'),:).Value;
+                BD_OOF_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'BD_OOF_T_scaleup'),:).StartValue;
+                BD_OOF_end = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'BD_OOF_T_scaleup'),:).EndValue;
+                
+                %% Note that in the IF code above we set the IF BD coverage to be BirthDose_wuenic2025(end) when (BirthDose_wuenic2025(end)>=in_facility_ceiling)
+                %% So that means we are taking the "existing_OOF_coverage" to be in the IF_future_yvals_vec, and we need to subtract it from here.
+                existing_OOF_coverage = max(0, BirthDose_wuenic2025(end)-in_facility_ceiling);
+                
+                %% Coverage of OOF births where denom is all births (IF+OOF)
+                max_OOF_coverage_includingexisting = (1.0-GHO_infacilitybirthproportion_map(ISO))*BD_OOF_coverage;
+                %% Coverage of OOF births (excluding existing, which are already in IF_future_yvals_vec):
+                max_OOF_coverage = max(0, max_OOF_coverage_includingexisting-existing_OOF_coverage);
+                OOF_future_xvals_vec = [year_last_BD_data, BD_OOF_start, BD_OOF_end, end_year_simul];
+                OOF_future_yvals_vec = [0, 0, max_OOF_coverage, max_OOF_coverage];
+            elseif(strcmp(scenario_BD,"OOFexpansion90") || strcmp(scenario_BD,"IF_OOFexpansion90"))  %% OOF expansion means in-facility coverage follows ContImp scenario.
+                %%case {I_BD_IF_OOFexpansion,I_BD_OOFexpansion} 
+                
+                %% Coverage of OOF births:
+                BD_OOF_coverage = 0.9; %% 90% OOF.
+                BD_OOF_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'BD_OOF_T_scaleup'),:).StartValue;
+                BD_OOF_end = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'BD_OOF_T_scaleup'),:).EndValue;
+                
+                %% Note that in the IF code above we set the IF BD coverage to be BirthDose_wuenic2025(end) when (BirthDose_wuenic2025(end)>=in_facility_ceiling)
+                %% So that means we are taking the "existing_OOF_coverage" to be in the IF_future_yvals_vec, and we need to subtract it from here.
+                existing_OOF_coverage = max(0, BirthDose_wuenic2025(end)-in_facility_ceiling);
+                
+                %% Coverage of OOF births where denom is all births (IF+OOF)
+                max_OOF_coverage_includingexisting = (1.0-GHO_infacilitybirthproportion_map(ISO))*BD_OOF_coverage;
+                %% Coverage of OOF births (excluding existing, which are already in IF_future_yvals_vec):
+                max_OOF_coverage = max(0, max_OOF_coverage_includingexisting-existing_OOF_coverage);
+                OOF_future_xvals_vec = [year_last_BD_data, BD_OOF_start, BD_OOF_end, end_year_simul];
+                OOF_future_yvals_vec = [0, 0, max_OOF_coverage, max_OOF_coverage];
 
-                otherwise
-                    disp("***ERROR - unknown scenario_BD for OOF coverage. Exiting")
-                    return  %% Exit the script.
+            else
+                disp("***ERROR - unknown scenario_BD for OOF coverage. Exiting")
+                return  %% Exit the script.
             end
 
             %% No (new) OOF - any pre-existing OOF is attributed to the "IF" coverage in the code.
@@ -1966,34 +1166,37 @@ function country_level_analyses(sensitivity_analysis,...
             %% Now HepB3 coverage scenarios:
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             
-            switch scenario_HepB3
-                case I_HEPB3_WUENIC2025
-                    coverage_HepB3_to_last_datapoint = HepB3_wuenic2025;
-                    future_xvals_vec = [year_last_HepB3_data, end_year_simul];
-                    future_yvals_vec = [HepB3_wuenic2025(end), HepB3_wuenic2025(end)];
-                case I_HEPB3_contimp
-                    coverage_HepB3_to_last_datapoint = HepB3_wuenic2025;
-                    %% Annual percentage point increase in Hep B3 (capped at 90%)
-                    annual_hepB3improvement = Intervention_data_thiscountry.ContImp_HepB3_annual_increase;
-                    %% Check whether, at this rate of increase from 2025 onwards, if we ever go above the WHO target of 90%:
-                    potential_hepb3_target = HepB3_wuenic2025(end)+(end_year_simul-CURRENT_TIME)*annual_hepB3improvement;
-                    if(annual_hepB3improvement>0 && potential_hepb3_target>HepB3_WHO_target_coverage)
-                        year_reach_whotarget = floor((HepB3_WHO_target_coverage-HepB3_wuenic2025(end))/annual_hepB3improvement);
-                        future_xvals_vec = [year_last_HepB3_data, CURRENT_TIME, year_reach_whotarget, end_year_simul];
-                        future_yvals_vec = [HepB3_wuenic2025(end), HepB3_wuenic2025(end), HepB3_WHO_target_coverage, HepB3_WHO_target_coverage];
-                    else
-                        future_xvals_vec = [year_last_HepB3_data, CURRENT_TIME, end_year_simul];
-                        future_yvals_vec = [HepB3_wuenic2025(end), HepB3_wuenic2025(end), potential_hepb3_target];
-                    end
-                case I_HEPB3_WHOtarget
-                    coverage_HepB3_to_last_datapoint = HepB3_wuenic2025;
-                    %% Increase to HepB3_WHO_target_coverage (90%) (or current value if higher) from 2026 to 2029
-                    hepb3_target = max(HepB3_wuenic2025(end),HepB3_WHO_target_coverage);
-                    future_xvals_vec = [year_last_HepB3_data, T_INTERVENTION_START_HepB3 T_INTERVENTION_END_HepB3, end_year_simul];
-                    future_yvals_vec = [HepB3_wuenic2025(end), HepB3_wuenic2025(end), hepb3_target hepb3_target];
-                otherwise
-                    disp("***ERROR: Unknown value for scenario_HepB3. Exiting")
-                    return
+            %%switch scenario_HepB3
+            if(strcmp(scenario_HepB3,"SQ"))
+                %case I_HEPB3_WUENIC2025
+                coverage_HepB3_to_last_datapoint = HepB3_wuenic2025;
+                future_xvals_vec = [year_last_HepB3_data, end_year_simul];
+                future_yvals_vec = [HepB3_wuenic2025(end), HepB3_wuenic2025(end)];
+            elseif(strcmp(scenario_HepB3,"ContImp"))
+                %case I_HEPB3_contimp
+                coverage_HepB3_to_last_datapoint = HepB3_wuenic2025;
+                %% Annual percentage point increase in Hep B3 (capped at 90%)
+                annual_hepB3improvement = Intervention_data_thiscountry.ContImp_HepB3_annual_increase;
+                %% Check whether, at this rate of increase from 2025 onwards, if we ever go above the WHO target of 90%:
+                potential_hepb3_target = HepB3_wuenic2025(end)+(end_year_simul-CURRENT_TIME)*annual_hepB3improvement;
+                if(annual_hepB3improvement>0 && potential_hepb3_target>HepB3_WHO_target_coverage)
+                    year_reach_whotarget = floor((HepB3_WHO_target_coverage-HepB3_wuenic2025(end))/annual_hepB3improvement);
+                    future_xvals_vec = [year_last_HepB3_data, CURRENT_TIME, year_reach_whotarget, end_year_simul];
+                    future_yvals_vec = [HepB3_wuenic2025(end), HepB3_wuenic2025(end), HepB3_WHO_target_coverage, HepB3_WHO_target_coverage];
+                else
+                    future_xvals_vec = [year_last_HepB3_data, CURRENT_TIME, end_year_simul];
+                    future_yvals_vec = [HepB3_wuenic2025(end), HepB3_wuenic2025(end), potential_hepb3_target];
+                end
+            elseif(strcmp(scenario_HepB3,"WHOtarget"))
+                %case I_HEPB3_WHOtarget
+                coverage_HepB3_to_last_datapoint = HepB3_wuenic2025;
+                %% Increase to HepB3_WHO_target_coverage (90%) (or current value if higher) from 2026 to 2029
+                hepb3_target = max(HepB3_wuenic2025(end),HepB3_WHO_target_coverage);
+                future_xvals_vec = [year_last_HepB3_data, T_INTERVENTION_START_HepB3 T_INTERVENTION_END_HepB3, end_year_simul];
+                future_yvals_vec = [HepB3_wuenic2025(end), HepB3_wuenic2025(end), hepb3_target hepb3_target];
+            else
+                disp("***ERROR: Unknown value for scenario_HepB3. Exiting")
+                return
                 %if strcmp(sensitivity_analysis,'infant_100')
                 % Ramp up coverage to 100% from first_expansion_year to
                 % (first_expansion_year+0.1), and then keep it at 100%
@@ -2114,72 +1317,72 @@ function country_level_analyses(sensitivity_analysis,...
             %% Now set the future PAP coverage trend:
             PAP_cov_params.Intervention_TScaleup_PAP_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'PAP_T_scaleup'),:).StartValue;
             PAP_cov_params.Intervention_TScaleup_PAP_end = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'PAP_T_scaleup'),:).EndValue;
-            switch scenario_PAP
-                %% Scenarios where only HVL is eligible:
-                case {I_PAP_SQ,I_PAP_HVL_contimp,I_PAP_HVL_targeted}
-                    if (scenario_PAP==I_PAP_SQ)
-                        PAP_max_coverage = PAP_current_coverage;
-                    elseif (scenario_PAP==I_PAP_HVL_contimp)
-                        %% 5% of HVL or current coverage (whichever is higher - this is done in the Excel file)
-                        PAP_max_coverage = Intervention_data_thiscountry.ContImp_PAP_final_coverage;
-                    elseif (scenario_PAP==I_PAP_HVL_targeted)
-                        %% Currently a placeholder, but will be related to VL testing:
-                        PAP_max_coverage = Intervention_data_thiscountry.PAP_HVL_targeted_coverage;
-                    end
-                    %% These scenarios all provide PAP only to HVL:
-                    PAP_cov_params.max_cov_BDandPAP_EAgHighVL = PAP_max_coverage;
-                    PAP_cov_params.max_cov_BDandPAP_SAgHighVL = PAP_max_coverage;
-                    PAP_cov_params.max_cov_BDandPAP_EAgLowVL  = 0;  
-                    PAP_cov_params.max_cov_BDandPAP_SAgLowVL  = 0;
-                    PAP_cov_params.max_cov_PAPonly_EAgHighVL = PAP_max_coverage;
-                    PAP_cov_params.max_cov_PAPonly_SAgHighVL = PAP_max_coverage;
-                    PAP_cov_params.max_cov_PAPonly_EAgLowVL  = 0;
-                    PAP_cov_params.max_cov_PAPonly_SAgLowVL  = 0;        
+            %%switch scenario_PAP
+            %% Scenarios where only HVL is eligible:
+            if(strcmp(scenario_PAP,"SQ") || strcmp(scenario_PAP,"HVL_ContImp")  || strcmp(scenario_PAP,"HVL_targeted"))                
+                %%case {I_PAP_SQ,I_PAP_HVL_contimp,I_PAP_HVL_targeted}
+                if (strcmp(scenario_PAP,"SQ"))
+                    PAP_max_coverage = PAP_current_coverage;
+                elseif (strcmp(scenario_PAP,"HVL_ContImp"))
+                    %% 5% of HVL or current coverage (whichever is higher - this is done in the Excel file)
+                    PAP_max_coverage = Intervention_data_thiscountry.ContImp_PAP_final_coverage;
+                elseif (strcmp(scenario_PAP,"HVL_targeted"))
+                    %% Currently a placeholder, but will be related to VL testing:
+                    PAP_max_coverage = Intervention_data_thiscountry.PAP_HVL_targeted_coverage;
+                end
+                %% These scenarios all provide PAP only to HVL:
+                PAP_cov_params.max_cov_BDandPAP_EAgHighVL = PAP_max_coverage;
+                PAP_cov_params.max_cov_BDandPAP_SAgHighVL = PAP_max_coverage;
+                PAP_cov_params.max_cov_BDandPAP_EAgLowVL  = 0;  
+                PAP_cov_params.max_cov_BDandPAP_SAgLowVL  = 0;
+                PAP_cov_params.max_cov_PAPonly_EAgHighVL = PAP_max_coverage;
+                PAP_cov_params.max_cov_PAPonly_SAgHighVL = PAP_max_coverage;
+                PAP_cov_params.max_cov_PAPonly_EAgLowVL  = 0;
+                PAP_cov_params.max_cov_PAPonly_SAgLowVL  = 0;        
+            elseif(strcmp(scenario_PAP,"PoC"))
+                %% Coverage capped at ANC1
+                PoC_coverage = ANC_coverage_map(ISO);
+                PoC_sensitivity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'PAP_PoC_sensitivity'),:).Value;
+                PoC_specificity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'PAP_PoC_specificity'),:).Value;
 
-                case I_PAP_PoC
-                    %% Coverage capped at ANC1
-                    PoC_coverage = ANC_coverage_map(ISO);
-                    PoC_sensitivity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'PAP_PoC_sensitivity'),:).Value;
-                    PoC_specificity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'PAP_PoC_specificity'),:).Value;
+                PAP_cov_params.max_cov_BDandPAP_EAgHighVL = PoC_coverage*PoC_sensitivity;
+                PAP_cov_params.max_cov_BDandPAP_SAgHighVL = PoC_coverage*PoC_sensitivity;
+                PAP_cov_params.max_cov_BDandPAP_EAgLowVL  = PoC_coverage*(1-PoC_specificity);  
+                PAP_cov_params.max_cov_BDandPAP_SAgLowVL  = PoC_coverage*(1-PoC_specificity);
+                PAP_cov_params.max_cov_PAPonly_EAgHighVL = PoC_coverage*PoC_sensitivity;
+                PAP_cov_params.max_cov_PAPonly_SAgHighVL = PoC_coverage*PoC_sensitivity;
+                PAP_cov_params.max_cov_PAPonly_EAgLowVL  = PoC_coverage*(1-PoC_specificity);
+                PAP_cov_params.max_cov_PAPonly_SAgLowVL  = PoC_coverage*(1-PoC_specificity);
+            elseif(strcmp(scenario_PAP,"PAP_all"))
+                %% Coverage up to ANC1
+                %% PAP is universal, capped at ANC-1 coverage.
+                ANC_coverage_level = ANC_coverage_map(ISO);
+                
+                PAP_cov_params.max_cov_BDandPAP_EAgHighVL = ANC_coverage_level; %% Everyone who wants PAP who got BD + is HVL gets it
+                PAP_cov_params.max_cov_BDandPAP_SAgHighVL = ANC_coverage_level;
+                PAP_cov_params.max_cov_BDandPAP_EAgLowVL  = ANC_coverage_level;  
+                PAP_cov_params.max_cov_BDandPAP_SAgLowVL  = ANC_coverage_level;
+                PAP_cov_params.max_cov_PAPonly_EAgHighVL = ANC_coverage_level;
+                PAP_cov_params.max_cov_PAPonly_SAgHighVL = ANC_coverage_level;
+                PAP_cov_params.max_cov_PAPonly_EAgLowVL  = ANC_coverage_level;
+                PAP_cov_params.max_cov_PAPonly_SAgLowVL  = ANC_coverage_level;        
 
-                    PAP_cov_params.max_cov_BDandPAP_EAgHighVL = PoC_coverage*PoC_sensitivity;
-                    PAP_cov_params.max_cov_BDandPAP_SAgHighVL = PoC_coverage*PoC_sensitivity;
-                    PAP_cov_params.max_cov_BDandPAP_EAgLowVL  = PoC_coverage*(1-PoC_specificity);  
-                    PAP_cov_params.max_cov_BDandPAP_SAgLowVL  = PoC_coverage*(1-PoC_specificity);
-                    PAP_cov_params.max_cov_PAPonly_EAgHighVL = PoC_coverage*PoC_sensitivity;
-                    PAP_cov_params.max_cov_PAPonly_SAgHighVL = PoC_coverage*PoC_sensitivity;
-                    PAP_cov_params.max_cov_PAPonly_EAgLowVL  = PoC_coverage*(1-PoC_specificity);
-                    PAP_cov_params.max_cov_PAPonly_SAgLowVL  = PoC_coverage*(1-PoC_specificity);
-                case I_PAP_all
-                    %% Coverage up to ANC1
-                    %% PAP is universal, capped at ANC-1 coverage.
-                    ANC_coverage_level = ANC_coverage_map(ISO);
+                %% In this code chunk, if ANC>scenario_BDcoverage(end) then we assume everyone who gets BD would also attend ANC.
+                % BD_coverage_level = scenario_BDcoverage(end);
+                % %% in_facility_births = GHO_infacilitybirthproportion_map(ISO);
+                % if(ANC_coverage_level>=BD_coverage_level)
+                %     PAP_coverage_withBD_ANCcap = 1.0; %% Everyone 
+                %     PAP_coverage_withoutBD_ANCcap = (ANC_coverage_level-BD_coverage_level)/(1.0-BD_coverage_level);
+                % else
+                %     %% Only those who got BD get PAP:
+                %     PAP_coverage_withBD_ANCcap = ANC_coverage_level/BD_coverage_level;
+                %     assert(PAP_coverage_withBD_ANCcap<=1)
+                %     PAP_coverage_withoutBD_ANCcap = 0; 
+                % end
                     
-                    PAP_cov_params.max_cov_BDandPAP_EAgHighVL = ANC_coverage_level; %% Everyone who wants PAP who got BD + is HVL gets it
-                    PAP_cov_params.max_cov_BDandPAP_SAgHighVL = ANC_coverage_level;
-                    PAP_cov_params.max_cov_BDandPAP_EAgLowVL  = ANC_coverage_level;  
-                    PAP_cov_params.max_cov_BDandPAP_SAgLowVL  = ANC_coverage_level;
-                    PAP_cov_params.max_cov_PAPonly_EAgHighVL = ANC_coverage_level;
-                    PAP_cov_params.max_cov_PAPonly_SAgHighVL = ANC_coverage_level;
-                    PAP_cov_params.max_cov_PAPonly_EAgLowVL  = ANC_coverage_level;
-                    PAP_cov_params.max_cov_PAPonly_SAgLowVL  = ANC_coverage_level;        
-
-                    %% In this code chunk, if ANC>scenario_BDcoverage(end) then we assume everyone who gets BD would also attend ANC.
-                    % BD_coverage_level = scenario_BDcoverage(end);
-                    % %% in_facility_births = GHO_infacilitybirthproportion_map(ISO);
-                    % if(ANC_coverage_level>=BD_coverage_level)
-                    %     PAP_coverage_withBD_ANCcap = 1.0; %% Everyone 
-                    %     PAP_coverage_withoutBD_ANCcap = (ANC_coverage_level-BD_coverage_level)/(1.0-BD_coverage_level);
-                    % else
-                    %     %% Only those who got BD get PAP:
-                    %     PAP_coverage_withBD_ANCcap = ANC_coverage_level/BD_coverage_level;
-                    %     assert(PAP_coverage_withBD_ANCcap<=1)
-                    %     PAP_coverage_withoutBD_ANCcap = 0; 
-                    % end
-                    
-                otherwise
-                    disp("***ERROR: Unknown value for scenario_PAP. Exiting")
-                    return
+            else
+                disp("***ERROR: Unknown value for scenario_PAP. Exiting")
+                return
             end
         
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -2234,36 +1437,45 @@ function country_level_analyses(sensitivity_analysis,...
                 temp_t_to_print = years_vec_01yr(i_first_year_to_print:i_last_year_to_print)';
                 temp_scenario_to_print = scenario_num * ones(n_to_print,1);
 
-                %% Only output for these 4 scenarios as they are the only 4 options for BD:
-                if(scenario_num==i_scenario_ContImp || scenario_num==i_scenario_ContImp_plusBD_IF || ...
-                    scenario_num==i_scenario_ContImp_plusBD_OOF || scenario_num==i_scenario_ContImp_plusBD_IF_OOF)
+                %% We only want to print scenarios where 
+                if(strcmp(this_scenario.ANCscreen,"No") && strcmp(this_scenario.BirthCohortScreen,"No") && ...
+                        strcmp(this_scenario.InFacilityOptOutScreen,"No") && strcmp(this_scenario.CommunityScreen,"No") && ...
+                        strcmp(this_scenario.DecentralisedServices,"No") && strcmp(this_scenario.TxEligibility,"Current") && ...
+                        strcmp(this_scenario.TxType,"TDF") && strcmp(this_scenario.FunctionalCure,"No"))
+                    is_base_scenario = 1;
+                else
+                    is_base_scenario = 0;
+                end
+                %% Only output for these scenarios (4 options for BD):
+                if(is_base_scenario==1 && strcmp(this_scenario.HepB3,"ContImp") && strcmp(this_scenario.PAP,"HVL_ContImp"))
+                    %     scenario_num==i_scenario_ContImp || scenario_num==i_scenario_ContImp_plusBD_IF || ...
+                    % scenario_num==i_scenario_ContImp_plusBD_OOF || scenario_num==i_scenario_ContImp_plusBD_IF_OOF)
                     temp_BD_to_print = scenario_BDcoverage(i_first_year_to_print:i_last_year_to_print)';
                     %% Check if we've already created BD_coverage_to_print (so we are adding to it) or not:
-                    if(scenario_num==i_scenario_ContImp || start_scenario==scenario_num)
-                        BD_coverage_to_print = [temp_t_to_print, temp_BD_to_print, temp_scenario_to_print];
-                    else
-                        %% Add to existing row:
-                        BD_coverage_to_print = [BD_coverage_to_print ; ...
-                                                [temp_t_to_print, temp_BD_to_print, temp_scenario_to_print]];
-                    end
+                    % if(strcmp(this_scenario.HepB3,"ContImp") || start_scenario==scenario_num)
+                    %     BD_coverage_to_print = [temp_t_to_print, temp_BD_to_print, temp_scenario_to_print];
+                    % else
+                    %% Add to existing row:
+                    BD_coverage_to_print = [BD_coverage_to_print ; ...
+                                            [temp_t_to_print, temp_BD_to_print, temp_scenario_to_print]];
+                    %%end
                 end
                 %% Now HepB3 coverage:
                 %% Only output for these 2 scenarios as they are the only 2 options for HepB3:
-                if(scenario_num==i_scenario_ContImp || scenario_num==i_scenario_ContImp_plusB3)
+                if(is_base_scenario==1 && strcmp(this_scenario.BD,"ContImp") || strcmp(this_scenario.PAP,"HVL_ContImp"))
                     temp_HepB3_to_print = scenario_HepB3coverage(i_first_year_to_print:i_last_year_to_print)';
                     %% Check if we've already created BD_coverage_to_print (so we are adding to it) or not:
-                    if(scenario_num==i_scenario_ContImp || start_scenario==scenario_num)
-                        HepB3_coverage_to_print = [temp_t_to_print, temp_HepB3_to_print, temp_scenario_to_print];
-                    else
-                        %% Add to existing row:
-                        HepB3_coverage_to_print = [HepB3_coverage_to_print ; ...
-                                                  [temp_t_to_print, temp_HepB3_to_print, temp_scenario_to_print]];
-                    end
+                    % if(strcmp(this_scenario.HepB3,"ContImp") || start_scenario==scenario_num)
+                    %     HepB3_coverage_to_print = [temp_t_to_print, temp_HepB3_to_print, temp_scenario_to_print];
+                    % else
+                    %% Add to existing row:
+                    HepB3_coverage_to_print = [HepB3_coverage_to_print ; ...
+                                              [temp_t_to_print, temp_HepB3_to_print, temp_scenario_to_print]];
+                    %%end
                 end
                 %% Now PAP coverage:
-                %% Only output for these 4 scenarios as they are the only 4 options for PAP:
-                if(scenario_num==i_scenario_ContImp || scenario_num==i_scenario_ContImp_plusPAP_HVL_targeted || ...
-                        scenario_num==i_scenario_ContImp_plusPAP_PoC || scenario_num==i_scenario_ContImp_plusPAP_all)
+                %% Only output for these scenarios (4 options for PAP):
+                if(is_base_scenario==1 && strcmp(this_scenario.BD,"ContImp") && strcmp(this_scenario.HepB3,"ContImp"))
                     temp_PAP_to_print = [PAP_cov_params.scenario_PAPcoverage_BDandPAP_EAgHighVL(i_first_year_to_print:i_last_year_to_print); ...
                         PAP_cov_params.scenario_PAPcoverage_BDandPAP_EAgLowVL(i_first_year_to_print:i_last_year_to_print); ...
                         PAP_cov_params.scenario_PAPcoverage_BDandPAP_SAgHighVL(i_first_year_to_print:i_last_year_to_print); ...
@@ -2273,13 +1485,13 @@ function country_level_analyses(sensitivity_analysis,...
                         PAP_cov_params.scenario_PAPcoverage_PAPonly_SAgHighVL(i_first_year_to_print:i_last_year_to_print); ...
                         PAP_cov_params.scenario_PAPcoverage_PAPonly_SAgLowVL(i_first_year_to_print:i_last_year_to_print)]';
                     %% Check if we've already created BD_coverage_to_print (so we are adding to it) or not:
-                    if(scenario_num==i_scenario_ContImp || start_scenario==scenario_num)
-                        PAP_coverage_to_print = [temp_t_to_print, temp_PAP_to_print, temp_scenario_to_print];
-                    else
-                        %% Add to existing row:
-                        PAP_coverage_to_print = [PAP_coverage_to_print ; ...
-                                                [temp_t_to_print, temp_PAP_to_print, temp_scenario_to_print]];
-                    end
+                    % if(scenario_num==i_scenario_ContImp || start_scenario==scenario_num)
+                    %     PAP_coverage_to_print = [temp_t_to_print, temp_PAP_to_print, temp_scenario_to_print];
+                    % else
+                    %     %% Add to existing row:
+                    PAP_coverage_to_print = [PAP_coverage_to_print ; ...
+                                            [temp_t_to_print, temp_PAP_to_print, temp_scenario_to_print]];
+                    %end
                 end
 
             end
@@ -2324,136 +1536,214 @@ function country_level_analyses(sensitivity_analysis,...
                     'treat_elig_specificity',1);
 
             %% annual_increase_TxifDx_past is the annual rate of treatment increase from 2016 to current time
-            switch scenario_Treatment
-                case I_TREAT.SQ           %% Use current rates of treatment uptake and failure.
-                    scenario_treat_elig = "Current treatment";                    
-                    treatment_rate_params.annual_increase_Dx_future = 0;
-                    treatment_rate_params.annual_increase_TxifDx_future = 0;                    
-                case I_TREAT.continuedimprovement 
-                    scenario_treat_elig = "Current treatment";
-                    treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
-                    treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
-                case I_TREAT.IFscreening
-                    scenario_treat_elig = "Current treatment";
-                    %prop_accessing_healthcare_F = [0,0,0,0.02,0.02,0.02,0.03,0.03,0.03,0.04,0.04,0.05,0.1,0.2,0.4,0.4,0.5,0.5,0.5,0.5];
-                    %prop_accessing_healthcare_M = [0,0,0,0.02,0.02,0.02,0.03,0.03,0.03,0.04,0.04,0.05,0.1,0.2,0.4,0.4,0.5,0.5,0.5,0.5];
-                    prop_accessing_healthcare_and_accepttest = Intervention_data_thiscountry.Dx_coverage_with_infacilitytesting;
-                    treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase + prop_accessing_healthcare_and_accepttest;
-                    treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
-                case I_TREAT.PoCeligibility
-                    %% Scenario tells HBVmodel.m that we are using PoC testing for eligibility in future (which means use Dx_remain_in_care and we ignore annual_increase_TxifDx_future)
-                    scenario_treat_elig = "PoC treatment"; 
-                    treatment_rate_params.treat_elig_sensitivity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_sensitivity'),:).Value;
-                    treatment_rate_params.treat_elig_specificity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_specificity'),:).Value;
 
-                    treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
-                    %%treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
-                
-                case I_TREAT.PoCeligibility_IFscreening
-                    %% Scenario tells HBVmodel.m that we are using PoC testing for eligibility in future (which means use Dx_remain_in_care and we ignore annual_increase_TxifDx_future)
-                    scenario_treat_elig = "PoC treatment"; 
-                    treatment_rate_params.treat_elig_sensitivity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_sensitivity'),:).Value;
-                    treatment_rate_params.treat_elig_specificity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_specificity'),:).Value;
-                    prop_accessing_healthcare_and_accepttest = Intervention_data_thiscountry.Dx_coverage_with_infacilitytesting;
-                    treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase + prop_accessing_healthcare_and_accepttest;
-                case I_TREAT.PoCeligibility_LA
-                    %% Scenario tells HBVmodel.m that we are using PoC testing for eligibility in future (which means use Dx_remain_in_care and we ignore annual_increase_TxifDx_future)
-                    scenario_treat_elig = "PoC treatment"; 
-                    treatment_rate_params.treat_elig_sensitivity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_sensitivity'),:).Value;
-                    treatment_rate_params.treat_elig_specificity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_specificity'),:).Value;
-                    treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
-                    %%treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
-
-                case I_TREAT.PoCeligibility_decentralised
-                    %% Scenario tells HBVmodel.m that we are using PoC testing for eligibility in future (which means use Dx_remain_in_care and we ignore annual_increase_TxifDx_future)
-                    scenario_treat_elig = "PoC treatment"; 
-                    treatment_rate_params.treat_elig_sensitivity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_sensitivity'),:).Value;
-                    treatment_rate_params.treat_elig_specificity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_specificity'),:).Value;
-
-                    %% TO DO - DECIDE IF THERE SHOULD BE AN (IMMEDIATE?) INCREASE IN THOSE CURRENTLY ON TREATMENT BY THE SAME MULTIPLIER.
-                    %% Proportion of country that is rural:
-                    prop_rural = Intervention_data_thiscountry.Decentralisation_prop_rural;
-                    increase_by_decentralisation = 1 + prop_rural/(1-prop_rural);
-                    treatment_rate_params.annual_increase_Dx_future = increase_by_decentralisation*Intervention_data_thiscountry.ContImp_Dx_annual_increase;
-
-                %% PLACEHOLDER:
-                case I_TREAT.universal
-                    scenario_treat_elig = "Universal treatment";
-                    treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
-                    treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
-                %% PLACEHOLDER:
-                case I_TREAT.LA
-                    scenario_treat_elig = "Current treatment";
-                    RR_LA = 1.0; %% PLACEHOLDER - Arbitrary increase in TxifDx if needed
-                    treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
-                    treatment_rate_params.annual_increase_TxifDx_future = RR_LA*Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
-                case I_TREAT.decentralised
-                    scenario_treat_elig = "Current treatment";
-                    %% TO DO - DECIDE IF THERE SHOULD BE AN (IMMEDIATE?) INCREASE IN THOSE CURRENTLY ON TREATMENT BY THE SAME MULTIPLIER.
-                    %% Proportion of country that is rural:
-                    prop_rural = Intervention_data_thiscountry.Decentralisation_prop_rural;
-                    increase_by_decentralisation = 1 + prop_rural/(1-prop_rural);
-                    fprintf("Increase by decentralisation = %6.4f \n",increase_by_decentralisation)
-                    treatment_rate_params.annual_increase_Dx_future = increase_by_decentralisation*Intervention_data_thiscountry.ContImp_Dx_annual_increase;
-                    treatment_rate_params.annual_increase_TxifDx_future = increase_by_decentralisation*Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
-                case I_TREAT.IFscreening_universal
-                    scenario_treat_elig = "Universal treatment";
-                    prop_accessing_healthcare_and_accepttest = Intervention_data_thiscountry.Dx_coverage_with_infacilitytesting;
-                    treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase + prop_accessing_healthcare_and_accepttest;
-                    treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
-                %% PLACEHOLDER:
-                case I_TREAT.LA_universal
-                    scenario_treat_elig = "Universal treatment";
-                    RR_LA = 1.0; %% PLACEHOLDER - Arbitrary increase in TxifDx if needed
-                    treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
-                    treatment_rate_params.annual_increase_TxifDx_future = RR_LA*Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
-                case I_TREAT.decentralised_universal
-                    scenario_treat_elig = "Universal treatment";
-                    %% TO DO - DECIDE IF THERE SHOULD BE AN (IMMEDIATE?) INCREASE IN THOSE CURRENTLY ON TREATMENT BY THE SAME MULTIPLIER.
-                    %% Proportion of country that is rural:
-                    prop_rural = Intervention_data_thiscountry.Decentralisation_prop_rural;
-                    increase_by_decentralisation = 1 + prop_rural/(1-prop_rural);
-                    treatment_rate_params.annual_increase_Dx_future = increase_by_decentralisation*Intervention_data_thiscountry.ContImp_Dx_annual_increase;
-                    treatment_rate_params.annual_increase_TxifDx_future = increase_by_decentralisation*Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
-                % case I_diag70percent
-                %     scenario_treat_elig = "Current treatment";
-                %     treatment_rate_params.prop_diagnosed_now = Polaris_diagnosis_coverage_map(ISO);
-                %     treatment_rate_params.prop_treat_now = Polaris_treat_coverage_map(ISO);
-                %     treatment_rate_params.annual_increase_Dx_future = max(0, (0.70-Polaris_diagnosis_coverage_map(ISO))/(T_INTERVENTION_END - T_INTERVENTION_START));
-                %     treatment_rate_params.annual_increase_TxifDx_future = 0;
-
-                otherwise
-                    disp("***ERROR: Unknown value for scenario_Treatment. Exiting")
-                    return
+            %% Modify sensitivity/specificity if using PoC test:
+            if(strcmp(scenario_TxEligibility,"PoC"))
+                treatment_rate_params.treat_elig_sensitivity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_sensitivity'),:).Value;
+                treatment_rate_params.treat_elig_specificity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_specificity'),:).Value;
             end
+
+            if(strcmp(scenario_TxType,"SQ"))
+                treatment_rate_params.annual_increase_Dx_future = 0;
+                treatment_rate_params.annual_increase_TxifDx_future = 0;
+            else %% These are the baseline rates (ContImp rates). They get adjusted by other interventions below:
+                %% Note that PoC scenarios ignore treatment_rate_params.annual_increase_TxifDx_future (this occurs in HBVmodel.m)
+                treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
+                treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+            end
+            %% Now adjust rates for in-facility opt-out testing and decentralisation. ANC/Birth cohort/Community screening are all dealt with in HBVmodel.m.
+            %% Note that PoC testing scenarios *ignore* annual_increase_TxifDx_future in HBVmodel.m so we don't change that parameter here.
+            %% For now LA treatment is assumed to not affect these.
+            if(strcmp(this_scenario.InFacilityOptOutScreen,"Yes") && strcmp(this_scenario.DecentralisedServices,"No"))
+                prop_accessing_healthcare_and_accepttest = Intervention_data_thiscountry.Dx_coverage_with_infacilitytesting;
+                %% Increment treatment_rate_params.annual_increase_Dx_future by in-facility testing:
+                treatment_rate_params.annual_increase_Dx_future = treatment_rate_params.annual_increase_Dx_future + prop_accessing_healthcare_and_accepttest;
+            elseif(strcmp(this_scenario.DecentralisedServices,"Yes") && strcmp(this_scenario.InFacilityOptOutScreen,"No"))
+                %% TO DO - DECIDE IF THERE SHOULD BE AN (IMMEDIATE?) INCREASE IN THOSE CURRENTLY ON TREATMENT BY THE SAME MULTIPLIER.
+                prop_rural = Intervention_data_thiscountry.Decentralisation_prop_rural;
+                increase_by_decentralisation = 1 + prop_rural/(1-prop_rural);
+                fprintf("Increase by decentralisation = %6.4f \n",increase_by_decentralisation)
+                %% Scale treatment_rate_params.annual_increase_Dx_future and treatment_rate_params.annual_increase_TxifDx_future by decentralisation
+                treatment_rate_params.annual_increase_Dx_future = increase_by_decentralisation*treatment_rate_params.annual_increase_Dx_future;
+                treatment_rate_params.annual_increase_TxifDx_future = increase_by_decentralisation*treatment_rate_params.annual_increase_TxifDx_future;
+            elseif(strcmp(this_scenario.InFacilityOptOutScreen,"Yes") && strcmp(this_scenario.DecentralisedServices,"Yes"))
+                disp("Running in-facility opt-out and decentralisation")
+                %% Note - we have to decide which to do first as a*x+b!=a*(x+b).
+                %% Assume that in-facility is separate, so we are doing RR(decentralise) * (current rate) + (in-facility testing)
+                prop_accessing_healthcare_and_accepttest = Intervention_data_thiscountry.Dx_coverage_with_infacilitytesting;
+                prop_rural = Intervention_data_thiscountry.Decentralisation_prop_rural;
+                increase_by_decentralisation = 1 + prop_rural/(1-prop_rural);
+                fprintf("Increase by decentralisation = %6.4f \n",increase_by_decentralisation)
+                treatment_rate_params.annual_increase_Dx_future = increase_by_decentralisation*treatment_rate_params.annual_increase_Dx_future + prop_accessing_healthcare_and_accepttest;
+                treatment_rate_params.annual_increase_TxifDx_future = increase_by_decentralisation*treatment_rate_params.annual_increase_TxifDx_future;
+            end
+
+            %% Old LA treatment code:
+            % RR_LA = 1.0; %% PLACEHOLDER - Arbitrary increase in TxifDx if needed
+            % treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
+            % treatment_rate_params.annual_increase_TxifDx_future = RR_LA*Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+
+
 
             %% Functional cure parameters (BEPI):
-            funct_cure_params = struct('T_Bepi_start', 9999, ... 
-            'T_future_functcure_start', 9999, ... %% Dummy future time - means no future functional cure
-            'p_Bepi',0,... %% Proportion who will 
-            'p_futurefunctcure',0);
+            % funct_cure_params = struct('T_Bepi_start', 9999, ... 
+            % 'T_future_functcure_start', 9999, ... %% Dummy future time - means no future functional cure
+            % 'p_Bepi',0,... %% Proportion who will 
+            % 'p_futurefunctcure',0);
 
-            switch scenario_FunctCure
-                case I_CURE.NoCure           %% Use current rates of treatment uptake and failure.
-                    funct_cure_params.T_Bepi_start = 9999;  %% Dummy future time - means no Bepi functional cure
-                    funct_cure_params.T_future_functcure_start = 9999;
-                    funct_cure_params.p_Bepi = 0;   %% Dummy value - nobody will use Bepi
-                    funct_cure_params.p_futurefunctcure = 0;   %% Dummy value - nobody will use
-                case I_CURE.Bepi
-                    funct_cure_params.T_Bepi_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Bepi_T_start'),:).StartValue;
-                    funct_cure_params.p_Bepi = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Bepi_p_achieve_cure'),:).Value;
-                    %% No functional cure so use dummy values:
-                    funct_cure_params.T_future_functcure_start = 9999;
-                    funct_cure_params.p_futurefunctcure = 0;
-                case I_CURE.future_funct_cure
-                    funct_cure_params.T_Bepi_start = 9999;  %% Dummy future time - means no Bepi functional cure
-                    funct_cure_params.p_Bepi = 0;   %% Dummy value - nobody will use Bepi
-                    funct_cure_params.T_future_functcure_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Future_functcure_T_start'),:).StartValue;
-                    funct_cure_params.p_futurefunctcure = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Future_functcure_p_achieve_cure'),:).Value;
-                otherwise
-                    disp("Unknown value for scenario_FunctCure. Exiting")
-                    return
+            funct_cure_params = struct();
+
+            if(strcmp(scenario_FunctCure,"No"))           %% Use current rates of treatment uptake and failure.
+                funct_cure_params.T_Bepi_start = 9999;  %% Dummy future time - means no Bepi functional cure
+                funct_cure_params.T_future_functcure_start = 9999;
+                funct_cure_params.p_Bepi = 0;   %% Dummy value - nobody will use Bepi
+                funct_cure_params.p_futurefunctcure = 0;   %% Dummy value - nobody will use
+            elseif(strcmp(scenario_FunctCure,"BepiLike"))
+                funct_cure_params.T_Bepi_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Bepi_T_start'),:).StartValue;
+                funct_cure_params.p_Bepi = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Bepi_p_achieve_cure'),:).Value;
+                %% No functional cure so use dummy values:
+                funct_cure_params.T_future_functcure_start = 9999;
+                funct_cure_params.p_futurefunctcure = 0;
+            elseif(strcmp(scenario_FunctCure,"FutureCure"))
+                funct_cure_params.T_Bepi_start = 9999;  %% Dummy future time - means no Bepi functional cure
+                funct_cure_params.p_Bepi = 0;   %% Dummy value - nobody will use Bepi
+                funct_cure_params.T_future_functcure_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Future_functcure_T_start'),:).StartValue;
+                funct_cure_params.p_futurefunctcure = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Future_functcure_p_achieve_cure'),:).Value;
+            else
+                disp("Unknown value for scenario_FunctCure. Exiting")
+                return
             end
+
+            % switch scenario_Treatment
+            %     case I_TREAT.SQ           %% Use current rates of treatment uptake and failure.
+            %         scenario_TxEligibility = "Current treatment";                    
+            %         treatment_rate_params.annual_increase_Dx_future = 0;
+            %         treatment_rate_params.annual_increase_TxifDx_future = 0;                    
+            %     case I_TREAT.continuedimprovement 
+            %         scenario_TxEligibility = "Current treatment";
+            %         treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
+            %         treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+            %     case I_TREAT.IFscreening
+            %         scenario_TxEligibility = "Current treatment";
+            %         %prop_accessing_healthcare_F = [0,0,0,0.02,0.02,0.02,0.03,0.03,0.03,0.04,0.04,0.05,0.1,0.2,0.4,0.4,0.5,0.5,0.5,0.5];
+            %         %prop_accessing_healthcare_M = [0,0,0,0.02,0.02,0.02,0.03,0.03,0.03,0.04,0.04,0.05,0.1,0.2,0.4,0.4,0.5,0.5,0.5,0.5];
+            %         prop_accessing_healthcare_and_accepttest = Intervention_data_thiscountry.Dx_coverage_with_infacilitytesting;
+            %         treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase + prop_accessing_healthcare_and_accepttest;
+            %         treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+            %     case I_TREAT.PoCeligibility
+            %         %% Scenario tells HBVmodel.m that we are using PoC testing for eligibility in future (which means use Dx_remain_in_care and we ignore annual_increase_TxifDx_future)
+            %         scenario_TxEligibility = "PoC treatment"; 
+            %         treatment_rate_params.treat_elig_sensitivity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_sensitivity'),:).Value;
+            %         treatment_rate_params.treat_elig_specificity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_specificity'),:).Value;
+            % 
+            %         treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
+            %         %%treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+            % 
+            %     case I_TREAT.PoCeligibility_IFscreening
+            %         %% Scenario tells HBVmodel.m that we are using PoC testing for eligibility in future (which means use Dx_remain_in_care and we ignore annual_increase_TxifDx_future)
+            %         scenario_TxEligibility = "PoC treatment"; 
+            %         treatment_rate_params.treat_elig_sensitivity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_sensitivity'),:).Value;
+            %         treatment_rate_params.treat_elig_specificity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_specificity'),:).Value;
+            %         prop_accessing_healthcare_and_accepttest = Intervention_data_thiscountry.Dx_coverage_with_infacilitytesting;
+            %         treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase + prop_accessing_healthcare_and_accepttest;
+            %     case I_TREAT.PoCeligibility_LA
+            %         %% Scenario tells HBVmodel.m that we are using PoC testing for eligibility in future (which means use Dx_remain_in_care and we ignore annual_increase_TxifDx_future)
+            %         scenario_TxEligibility = "PoC treatment"; 
+            %         treatment_rate_params.treat_elig_sensitivity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_sensitivity'),:).Value;
+            %         treatment_rate_params.treat_elig_specificity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_specificity'),:).Value;
+            %         treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
+            %         %%treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+            % 
+            %     case I_TREAT.PoCeligibility_decentralised
+            %         %% Scenario tells HBVmodel.m that we are using PoC testing for eligibility in future (which means use Dx_remain_in_care and we ignore annual_increase_TxifDx_future)
+            %         scenario_TxEligibility = "PoC treatment"; 
+            %         treatment_rate_params.treat_elig_sensitivity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_sensitivity'),:).Value;
+            %         treatment_rate_params.treat_elig_specificity = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Treat_elig_PoC_specificity'),:).Value;
+            % 
+            %         %% TO DO - DECIDE IF THERE SHOULD BE AN (IMMEDIATE?) INCREASE IN THOSE CURRENTLY ON TREATMENT BY THE SAME MULTIPLIER.
+            %         %% Proportion of country that is rural:
+            %         prop_rural = Intervention_data_thiscountry.Decentralisation_prop_rural;
+            %         increase_by_decentralisation = 1 + prop_rural/(1-prop_rural);
+            %         treatment_rate_params.annual_increase_Dx_future = increase_by_decentralisation*Intervention_data_thiscountry.ContImp_Dx_annual_increase;
+            % 
+            %     %% PLACEHOLDER:
+            %     case I_TREAT.universal
+            %         scenario_TxEligibility = "Universal treatment";
+            %         treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
+            %         treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+            %     %% PLACEHOLDER:
+            %     case I_TREAT.LA
+            %         scenario_TxEligibility = "Current treatment";
+            %         RR_LA = 1.0; %% PLACEHOLDER - Arbitrary increase in TxifDx if needed
+            %         treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
+            %         treatment_rate_params.annual_increase_TxifDx_future = RR_LA*Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+            %     case I_TREAT.decentralised
+            %         scenario_TxEligibility = "Current treatment";
+            %         %% TO DO - DECIDE IF THERE SHOULD BE AN (IMMEDIATE?) INCREASE IN THOSE CURRENTLY ON TREATMENT BY THE SAME MULTIPLIER.
+            %         %% Proportion of country that is rural:
+            %         prop_rural = Intervention_data_thiscountry.Decentralisation_prop_rural;
+            %         increase_by_decentralisation = 1 + prop_rural/(1-prop_rural);
+            %         fprintf("Increase by decentralisation = %6.4f \n",increase_by_decentralisation)
+            %         treatment_rate_params.annual_increase_Dx_future = increase_by_decentralisation*Intervention_data_thiscountry.ContImp_Dx_annual_increase;
+            %         treatment_rate_params.annual_increase_TxifDx_future = increase_by_decentralisation*Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+            %     case I_TREAT.IFscreening_universal
+            %         scenario_TxEligibility = "Universal treatment";
+            %         prop_accessing_healthcare_and_accepttest = Intervention_data_thiscountry.Dx_coverage_with_infacilitytesting;
+            %         treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase + prop_accessing_healthcare_and_accepttest;
+            %         treatment_rate_params.annual_increase_TxifDx_future = Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+            %     %% PLACEHOLDER:
+            %     case I_TREAT.LA_universal
+            %         scenario_TxEligibility = "Universal treatment";
+            %         RR_LA = 1.0; %% PLACEHOLDER - Arbitrary increase in TxifDx if needed
+            %         treatment_rate_params.annual_increase_Dx_future = Intervention_data_thiscountry.ContImp_Dx_annual_increase;
+            %         treatment_rate_params.annual_increase_TxifDx_future = RR_LA*Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+            %     case I_TREAT.decentralised_universal
+            %         scenario_TxEligibility = "Universal treatment";
+            %         %% TO DO - DECIDE IF THERE SHOULD BE AN (IMMEDIATE?) INCREASE IN THOSE CURRENTLY ON TREATMENT BY THE SAME MULTIPLIER.
+            %         %% Proportion of country that is rural:
+            %         prop_rural = Intervention_data_thiscountry.Decentralisation_prop_rural;
+            %         increase_by_decentralisation = 1 + prop_rural/(1-prop_rural);
+            %         treatment_rate_params.annual_increase_Dx_future = increase_by_decentralisation*Intervention_data_thiscountry.ContImp_Dx_annual_increase;
+            %         treatment_rate_params.annual_increase_TxifDx_future = increase_by_decentralisation*Intervention_data_thiscountry.ContImp_TxifDx_annual_increase;
+            %     % case I_diag70percent
+            %     %     scenario_TxEligibility = "Current treatment";
+            %     %     treatment_rate_params.prop_diagnosed_now = Polaris_diagnosis_coverage_map(ISO);
+            %     %     treatment_rate_params.prop_treat_now = Polaris_treat_coverage_map(ISO);
+            %     %     treatment_rate_params.annual_increase_Dx_future = max(0, (0.70-Polaris_diagnosis_coverage_map(ISO))/(T_INTERVENTION_END - T_INTERVENTION_START));
+            %     %     treatment_rate_params.annual_increase_TxifDx_future = 0;
+            % 
+            %     otherwise
+            %         disp("***ERROR: Unknown value for scenario_Treatment. Exiting")
+            %         return
+            % end
+
+            %% Functional cure parameters (BEPI):
+            % funct_cure_params = struct('T_Bepi_start', 9999, ... 
+            % 'T_future_functcure_start', 9999, ... %% Dummy future time - means no future functional cure
+            % 'p_Bepi',0,... %% Proportion who will 
+            % 'p_futurefunctcure',0);
+            % 
+            % switch scenario_FunctCure
+            %     case I_CURE.NoCure           %% Use current rates of treatment uptake and failure.
+            %         funct_cure_params.T_Bepi_start = 9999;  %% Dummy future time - means no Bepi functional cure
+            %         funct_cure_params.T_future_functcure_start = 9999;
+            %         funct_cure_params.p_Bepi = 0;   %% Dummy value - nobody will use Bepi
+            %         funct_cure_params.p_futurefunctcure = 0;   %% Dummy value - nobody will use
+            %     case I_CURE.Bepi
+            %         funct_cure_params.T_Bepi_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Bepi_T_start'),:).StartValue;
+            %         funct_cure_params.p_Bepi = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Bepi_p_achieve_cure'),:).Value;
+            %         %% No functional cure so use dummy values:
+            %         funct_cure_params.T_future_functcure_start = 9999;
+            %         funct_cure_params.p_futurefunctcure = 0;
+            %     case I_CURE.future_funct_cure
+            %         funct_cure_params.T_Bepi_start = 9999;  %% Dummy future time - means no Bepi functional cure
+            %         funct_cure_params.p_Bepi = 0;   %% Dummy value - nobody will use Bepi
+            %         funct_cure_params.T_future_functcure_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Future_functcure_T_start'),:).StartValue;
+            %         funct_cure_params.p_futurefunctcure = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Future_functcure_p_achieve_cure'),:).Value;
+            %     otherwise
+            %         disp("Unknown value for scenario_FunctCure. Exiting")
+            %         return
+            % end
 
 
             %% This is now dealt with in HBVmodel.m:
@@ -2493,28 +1783,34 @@ function country_level_analyses(sensitivity_analysis,...
             RRprogress_nonadherent_treatment_CC_baseline = RRprogress_nonadherent_TDFtreatment_CC;
 
             %% Now post-present (with changes to guidelines and treatments) relative rates:
-            if(scenario_Treatment==I_TREAT.SQ || scenario_Treatment==I_TREAT.continuedimprovement || ...
-                    scenario_Treatment==I_TREAT.IFscreening || scenario_Treatment==I_TREAT.IFscreening_universal || ...
-                    scenario_Treatment==I_TREAT.universal || scenario_Treatment==I_TREAT.decentralised || ...
-                    scenario_Treatment==I_TREAT.decentralised_universal)
+            %% Note "SQ" also has TDF treatment - I just need a variable flag to indicate that it is SQ.
+            %% So this is people on TDF who aren't using PoC eligibility:
+            if((strcmp(scenario_TxType,"TDF") && ~strcmp(scenario_TxEligibility,"PoC")) || strcmp(scenario_TxType,"SQ"))
+                    % if(scenario_Treatment==I_TREAT.SQ || scenario_Treatment==I_TREAT.continuedimprovement || ...
+                    % scenario_Treatment==I_TREAT.IFscreening || scenario_Treatment==I_TREAT.IFscreening_universal || ...
+                    % scenario_Treatment==I_TREAT.universal || scenario_Treatment==I_TREAT.decentralised || ...
+                    % scenario_Treatment==I_TREAT.decentralised_universal)
                 %% Tenofovir-based treatment:
                 RRprogress_effective_treatment_nonCC_future = RRprogress_effective_TDFtreatment_nonCC;
                 RRprogress_effective_treatment_CC_future = RRprogress_effective_TDFtreatment_CC;
                 RRprogress_nonadherent_treatment_nonCC_future = RRprogress_nonadherent_TDFtreatment_nonCC;
                 RRprogress_nonadherent_treatment_CC_future = RRprogress_nonadherent_TDFtreatment_CC;
-            elseif(scenario_Treatment==I_TREAT.PoCeligibility || scenario_Treatment==I_TREAT.PoCeligibility_decentralised || scenario_Treatment==I_TREAT.PoCeligibility_IFscreening)
+            %%elseif(scenario_Treatment==I_TREAT.PoCeligibility || scenario_Treatment==I_TREAT.PoCeligibility_decentralised || scenario_Treatment==I_TREAT.PoCeligibility_IFscreening)
+            elseif(strcmp(scenario_TxEligibility,"PoC") && strcmp(scenario_TxType,"TDF"))
                 %% Tenofovir-based treatment, but with some eligible individuals not started due to PoC test sensitivity <100%:
                 RRprogress_effective_treatment_nonCC_future = RRprogress_effective_TDFtreatment_nonCC*treatment_rate_params.treat_elig_sensitivity;
                 RRprogress_effective_treatment_CC_future = RRprogress_effective_TDFtreatment_CC*treatment_rate_params.treat_elig_sensitivity;
                 RRprogress_nonadherent_treatment_nonCC_future = RRprogress_nonadherent_TDFtreatment_nonCC*treatment_rate_params.treat_elig_sensitivity;
                 RRprogress_nonadherent_treatment_CC_future = RRprogress_nonadherent_TDFtreatment_CC*treatment_rate_params.treat_elig_sensitivity;
-            elseif(scenario_Treatment==I_TREAT.LA || scenario_Treatment==I_TREAT.LA_universal)
+            %%elseif(scenario_Treatment==I_TREAT.LA || scenario_Treatment==I_TREAT.LA_universal)
+            elseif(strcmp(scenario_TxType,"LA") && ~strcmp(scenario_TxEligibility,"PoC"))
                 %% Long-acting treatment:
                 RRprogress_effective_treatment_nonCC_future = RRprogress_effective_LAtreatment_nonCC;
                 RRprogress_effective_treatment_CC_future = RRprogress_effective_LAtreatment_CC;
                 RRprogress_nonadherent_treatment_nonCC_future = RRprogress_nonadherent_LAtreatment_nonCC;
                 RRprogress_nonadherent_treatment_CC_future = RRprogress_nonadherent_LAtreatment_CC;
-            elseif(scenario_Treatment==I_TREAT.PoCeligibility_LA)
+            %%elseif(scenario_Treatment==I_TREAT.PoCeligibility_LA)
+            elseif(strcmp(scenario_TxType,"LA") && strcmp(scenario_TxEligibility,"PoC"))
                 %% LA-based treatment, but with some eligible individuals not started due to PoC test sensitivity <100%:
                 RRprogress_effective_treatment_nonCC_future = RRprogress_effective_LAtreatment_nonCC*treatment_rate_params.treat_elig_sensitivity;
                 RRprogress_effective_treatment_CC_future = RRprogress_effective_LAtreatment_CC*treatment_rate_params.treat_elig_sensitivity;
@@ -2531,9 +1827,9 @@ function country_level_analyses(sensitivity_analysis,...
                 end_state = Transitions.To(i_transition);
                 
                 %% This sets the scenario's eligibility guidelines for baseline (i.e. with current eligibility guidelines) and future (if we introduce universal, etc):
-                treat_eligibility_ageindices_baseline = get_treatment_eligible_ageindices("Current treatment", start_state, i_natural_hist, ages);
+                treat_eligibility_ageindices_baseline = get_treatment_eligible_ageindices("Current", start_state, i_natural_hist, ages);
                 %% These are the eligibility guidelines once any intervention/change in guidelines (e.g. universal treatment) occur:
-                treat_eligibility_ageindices_future = get_treatment_eligible_ageindices(scenario_treat_elig, start_state, i_natural_hist, ages);
+                treat_eligibility_ageindices_future = get_treatment_eligible_ageindices(scenario_TxEligibility, start_state, i_natural_hist, ages);
                 
                 %% Now modify the rate of progression of temparray for any age groups that can be in treatment:
                 
@@ -2620,10 +1916,9 @@ function country_level_analyses(sensitivity_analysis,...
                 p_ChronicCarriage,Prog_scenario,Transitions,......
                 scenario_BDcoverage, scenario_BDcoverage_fromMAP,...
                 scenario_BDcoverage_fromCPAD, scenario_HepB3coverage, ...
-                scenario_Treatment, I_TREAT,...
-                scenario_treat_elig, scenario_data_ANCHBVtestingbyage_thiscountry, ...
-                scenario_FunctCure, I_CURE, funct_cure_params, ...
-                ISO, scenario_num, scenario_AddScreenIntervention, ...
+                scenario_TxType, scenario_TxEligibility, scenario_data_ANCHBVtestingbyage_thiscountry, ...
+                scenario_FunctCure, funct_cure_params, ...
+                ISO, scenario_num, this_scenario, ... 
                 num_year_1980_2100, life_expectancy, ...
                 stochas_run_str, sensitivity_analysis, basedir, store_results_as_text);
             lastrun.DALYPerYear = make_daly_mat(lastrun,num_years_simul,num_year_1980_2100,life_expectancy);

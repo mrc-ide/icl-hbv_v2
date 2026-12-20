@@ -8,15 +8,17 @@ function output = HBVmodel(source_HBsAg,...
     p_ChronicCarriage,Prog,Transitions, ...
     scenario_BDcoverage, scenario_BDcoverage_fromMAP, ...
     scenario_BDcoverage_fromCPAD, scenario_HepB3coverage, ...
-    scenario_Treatment, I_TREAT, scenario_treat_elig, scenario_data_ANCHBVtestingbyage_thiscountry, ...
-    scenario_FunctCure, I_CURE, funct_cure_params, ...
-    ISO, scenario_num, scenario_AddScreenIntervention, ...
+    scenario_TxType, scenario_TxEligibility, scenario_data_ANCHBVtestingbyage_thiscountry, ...
+    scenario_FunctCure, funct_cure_params, ...
+    ISO, scenario_num, this_scenario, ...
     num_year_1980_2100, life_expectancy, ...
     stochas_run_str, sensitivity_analysis, basedir, store_results_as_text)
 
 PRINT_VERBOSE = 0; %% Don't print debug info to screen
 
 WARN_NEGATIVE = 1; %% Print warning if it is necessary to adjust any subtractions to avoid X() becoming negative.
+ALREADY_WARNED_DxCov_above_ceiling=0;
+ALREADY_WARNED_nobody_left_to_treat=0;
 ALREADY_WARNED_n_move_to_diagnosed = 0; %% Warning that comes up frequently - print just once per run.
 NEGATIVE_TOL = -0.01; %% When WARN_NEGATIVE==1 this i the largest (magnitude) negative number allowed before printing warning (i.e. if(y< NEGATIVE_TOL) print("Warning - y negative") end)
 TOL = 1e-8; %% numerical tolerance for prop_remain_in_care_2016.
@@ -105,6 +107,76 @@ i_sAgpos = sort([i_sAgpos_chronic, i_acute]);
 
 %i_sAgpos = [2:8 10 12:15];   %% Includes 10 (TDFtreat) and 12 (3TCtreat) states
 %i_sAgpos_chronic = [2:8 10 12:13]; 
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% tags used in generating output files:
+% Define all mappings (persistent for efficiency)
+
+persistent filetag_mappings;
+if isempty(filetag_mappings)
+    %% BD mappings:
+    filetag_mappings.BD = containers.Map(...
+        {'ContImp', 'IFexpansion', 'OOFexpansion', 'IF_OOFexpansion', 'SQ',   'OOFexpansion90', 'IF_OOFexpansion90'}, ...
+        {'BDCI_',     'BDIF_',     'BDOF_',        'BDIO_',           'BDSQ_', 'BDOF9',         'BDIO9'} ...
+    );
+    %% HepB3 mappings:
+    filetag_mappings.HepB3 = containers.Map(...
+        {'ContImp', 'WHOtarget', 'SQ'}, ...
+        {'B3CI_',   'B3WH_',     'B3SQ_'} ...
+    );
+    % PAP mapping
+    filetag_mappings.PAP = containers.Map(...
+        {'HVL_ContImp', 'HVL_targeted', 'PoC',     'SQ'}, ...
+        {'PAPCoI_',     'PAPHVL_',      'PAPPoC_', 'PAPStQ_'} ...
+    );
+    % ANC screening mapping
+    filetag_mappings.ANCscreen = containers.Map(...
+        {'No',    'Yes'}, ...
+        {'ASN_', 'ASY_'} ...
+    );
+    % Birth cohort screening mapping
+    filetag_mappings.BirthCohortScreen = containers.Map(...
+        {'No',    'Yes'}, ...
+        {'BSN_', 'BSY_'} ...
+    );
+    % Community screening mapping
+    filetag_mappings.CommunityScreen = containers.Map(...
+        {'No',    'Yes'}, ...
+        {'CSN_', 'CSY_'} ...
+    );
+    % In-Facility Opt-out screening mapping
+    filetag_mappings.InFacilityOptOutScreen = containers.Map(...
+        {'No',    'Yes'}, ...
+        {'IFSN_', 'IFSY_'} ...
+    );
+    % Decentralised services mapping
+    filetag_mappings.DecentralisedServices = containers.Map(...
+        {'No',     'Yes'}, ...
+        {'DecSN_', 'DecSY_'} ...
+    );
+    % Integrated services mapping
+    filetag_mappings.IntegratedServices = containers.Map(...
+        {'No',     'Yes'}, ...
+        {'IntSN_', 'IntSY_'} ...
+    );
+    % TxEligibility mapping
+    filetag_mappings.TxEligibility = containers.Map(...
+        {'Current', 'PoC'}, ...
+        {'TxECur_', 'TxEPoC_'} ...
+    );  
+    % TxType mapping
+    filetag_mappings.TxType = containers.Map(...
+        {'TDF',    'LA',     'SQ'}, ...
+        {'TxTTD_', 'TxTLA_', 'TxTSQ_'} ...
+    );
+    % Functional cure mapping
+    filetag_mappings.FunctionalCure = containers.Map(...
+        {'No',    'BepiLike',     'FutureCure'}, ...
+        {'CurN_', 'CurB_', 'CurF_'} ...
+    );
+
+end
 
 
 
@@ -677,8 +749,8 @@ for time = TimeSteps
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     
     %% Firstly, sort out the natural history states that are eligble for treatment in the current scenario:
-    if(strcmp(scenario_treat_elig,"Current treatment") || strcmp(scenario_treat_elig,"PoC treatment") || ...
-            (strcmp(scenario_treat_elig,"Universal treatment") && (time<treatment_rate_params.t_treatment_universal_start)))
+    if(strcmp(scenario_TxEligibility,"Current") || strcmp(scenario_TxEligibility,"PoC") || ...
+            (strcmp(scenario_TxEligibility,"Universal") && (time<treatment_rate_params.t_treatment_universal_start)))
         i_sAgpos_not_eAgpos_treatelig = [i_Chronic i_CompCirr i_DecompCirr];
         i_sAgpos_not_eAgpos_treat_inelig = [i_AsymptCarr i_HCC]; % Just asymptomatic (4) and HCC (8). Exclude the TDF treatment, 3TC treatment/failed treatment compartments.
         i_eAgpos_treatelig_under30 = i_ImmReact;  %% Under 30, immune reactive is eligible but not immune tolerant.
@@ -687,7 +759,7 @@ for time = TimeSteps
         i_eAgpos_treat_inelig_30plus = i_acute; 
         i_bepi_eligible_at_Dx_under30 = [i_ImmReact i_Chronic];  
         i_bepi_eligible_at_Dx_30plus = [i_ImmTol i_ImmReact i_Chronic];
-    elseif(strcmp(scenario_treat_elig,"Universal treatment") && (time>=treatment_rate_params.t_treatment_universal_start))
+    elseif(strcmp(scenario_TxEligibility,"Universal") && (time>=treatment_rate_params.t_treatment_universal_start))
         i_sAgpos_not_eAgpos_treatelig = [i_Chronic i_CompCirr i_DecompCirr i_AsymptCarr];
         i_sAgpos_not_eAgpos_treat_inelig = i_HCC; % Just  HCC (8). 
         i_eAgpos_treatelig_under30 = [i_ImmTol, i_ImmReact];  %% Under 30, immune reactive is eligible but not immune tolerant.
@@ -697,7 +769,7 @@ for time = TimeSteps
         i_bepi_eligible_at_Dx_under30 = [i_ImmTol i_ImmReact i_Chronic];  
         i_bepi_eligible_at_Dx_30plus = [i_ImmTol i_ImmReact i_Chronic];
     else
-        fprintf("***ERROR - unknown value for scenario_treat_elig in HBVmodel.m at t=%6.4f. Exiting\n",time)
+        fprintf("***ERROR - unknown value for scenario_TxEligibility in HBVmodel.m at t=%6.4f. Exiting\n",time)
         return
     end
 
@@ -707,7 +779,7 @@ for time = TimeSteps
     i_treat_inelig_30plus = sort([i_sAgpos_not_eAgpos_treat_inelig i_eAgpos_treat_inelig_30plus]);
     
     %% Under PoC eligibility these states could potentially be mis-staged as Tx-eligible if PoC specificity<100%
-    %% Note that these must *only* be called for scenario_treat_elig=="PoC treatment" when t>treatment_rate_params.t_treatment_PoC_start (this is currently the case).
+    %% Note that these must *only* be called for scenario_TxEligibility=="PoC treatment" when t>treatment_rate_params.t_treatment_PoC_start (this is currently the case).
     i_potential_miseligibilityTx_under30 = [i_ImmTol i_AsymptCarr];
     i_potential_miseligibilityTx_30plus = i_AsymptCarr;
     
@@ -718,7 +790,8 @@ for time = TimeSteps
     i_bepi_eligible_if_already_Tx = [i_ImmTol i_ImmReact i_Chronic];
     i_future_funct_cure_eligible = [i_ImmTol i_ImmReact i_AsymptCarr i_Chronic i_CompCirr i_DecompCirr];
 
-    if((scenario_Treatment~=I_TREAT.LA && scenario_Treatment~=I_TREAT.LA_universal) || (time<treatment_rate_params.t_treatment_scaleup_LA_start))
+    %%if((scenario_Treatment~=I_TREAT.LA && scenario_Treatment~=I_TREAT.LA_universal) || (time<treatment_rate_params.t_treatment_scaleup_LA_start))
+    if(~strcmp(scenario_TxType,"LA") || (time<treatment_rate_params.t_treatment_scaleup_LA_start))
         %% Existing TDF treatment regimen:
         prop_adhere_treatment = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'prop_adhere_TDF'),:).Value;
         RRtrans_effective_treatment = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'RRtrans_effective_TDFtreatment'),:).Value;
@@ -838,7 +911,7 @@ for time = TimeSteps
                     else
                         i_treatelig_thisage = i_treatelig_30plus;
                     end
-                    %%i_treatelig_thisage = get_treatment_eligible_nathistindices(scenario_treat_elig, ag, i_natural_hist, ages);
+                    %%i_treatelig_thisage = get_treatment_eligible_nathistindices(scenario_TxEligibility, ag, i_natural_hist, ages);
                     Prev_TDF_treat_1yr(k, ag, OutputEventNum-1) = squeeze(sum(sum(sum(X(i_treatelig_thisage, agegroups_1yr == ag, k, [i_appropriate_management,i_incare_nonadherent]), 1), 2), 4));
                     Prev_treatment_eligible_1yr(k, ag, OutputEventNum-1) = squeeze(sum(sum(sum(X(i_treatelig_thisage, agegroups_1yr == ag, k, :), 1), 2), 4));
                     
@@ -1130,12 +1203,12 @@ for time = TimeSteps
     for tr = 1:length(Transitions.From)
         %%transaction_vals = Transitions.Values{tr};
         %%transaction_vals = transaction_vals(:);
-        if(strcmp(scenario_treat_elig,"Current treatment") || ...
-                (strcmp(scenario_treat_elig,"PoC treatment") && (time<treatment_rate_params.t_treatment_PoC_start)) || ...
-                (strcmp(scenario_treat_elig,"Universal treatment") && (time<treatment_rate_params.t_treatment_universal_start)))
+        if(strcmp(scenario_TxEligibility,"Current") || ...
+                (strcmp(scenario_TxEligibility,"PoC") && (time<treatment_rate_params.t_treatment_PoC_start)) || ...
+                (strcmp(scenario_TxEligibility,"Universal") && (time<treatment_rate_params.t_treatment_universal_start)))
             Current_transition_matrix = Transitions.Values_baseline{tr};
-        elseif((strcmp(scenario_treat_elig,"PoC treatment") && (time>=treatment_rate_params.t_treatment_PoC_start)) || ...
-                (strcmp(scenario_treat_elig,"Universal treatment") && (time>=treatment_rate_params.t_treatment_universal_start)))
+        elseif((strcmp(scenario_TxEligibility,"PoC") && (time>=treatment_rate_params.t_treatment_PoC_start)) || ...
+                (strcmp(scenario_TxEligibility,"Universal") && (time>=treatment_rate_params.t_treatment_universal_start)))
            %% "Transitions.Values_future" is the scenario-specific transitions matrix (e.g. for universal Tx, 
             %% all disease compartments have slower progression; for PoC Tx the progression is weighted by test sensitivity)
             Current_transition_matrix = Transitions.Values_future{tr};
@@ -1189,11 +1262,11 @@ for time = TimeSteps
 
         %% Count the number of people moving from functional cure pathway to functional cure - i.e. how many people are cured at this timestep.
         if(Transitions.To(tr)==i_funct_cure)
-            if((scenario_FunctCure==I_CURE.Bepi && time>=funct_cure_params.T_Bepi_start) || ...
-                (scenario_FunctCure==I_CURE.future_funct_cure && time>=funct_cure_params.T_future_functcure_start))
-                if(scenario_FunctCure==I_CURE.Bepi)
+            if((strcmp(scenario_FunctCure,"BepiLike") && time>=funct_cure_params.T_Bepi_start) || ...
+                (strcmp(scenario_FunctCure,"FutureCure") && time>=funct_cure_params.T_future_functcure_start))
+                if(strcmp(scenario_FunctCure,"BepiLike"))
                     i_care_temp = i_appropriate_management;
-                elseif(scenario_FunctCure==I_CURE.future_funct_cure)
+                elseif(strcmp(scenario_FunctCure,"FutureCure"))
                     i_care_temp = [i_appropriate_management i_incare_nonadherent];
                 else
                     disp("Unknown functional cure scenario. Exiting")
@@ -1215,7 +1288,7 @@ for time = TimeSteps
     % Check - TDF treatment is now dealt with separately, so right now this *must* be zero.
     assert(squeeze(sum(sum(sum(sum(X(i_TDFtreat_LEGACY, :, :, 1),1),2),3),4))==0)
     %% When no functional cure available, these must be zero as well:
-    if(scenario_FunctCure==I_CURE.NoCure)
+    if(strcmp(scenario_FunctCure,"No"))
         assert(squeeze(sum(sum(sum(sum(X([i_funct_cure_path i_funct_cure], :, :, 1),1),2),3),4))==0)
     end
 
@@ -1225,14 +1298,14 @@ for time = TimeSteps
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     %% BEPI
     %% If we are in a functional cure scenario, and that functional cure has just become available:
-    if((scenario_FunctCure==I_CURE.Bepi && (time>=funct_cure_params.T_Bepi_start) && (time<(funct_cure_params.T_Bepi_start+dt))) || ...
-            (scenario_FunctCure==I_CURE.future_funct_cure && (time>=funct_cure_params.T_future_functcure_start) && (time<(funct_cure_params.T_future_functcure_start+dt))))
+    if((strcmp(scenario_FunctCure,"BepiLike") && (time>=funct_cure_params.T_Bepi_start) && (time<(funct_cure_params.T_Bepi_start+dt))) || ...
+            (strcmp(scenario_FunctCure,"FutureCure") && (time>=funct_cure_params.T_future_functcure_start) && (time<(funct_cure_params.T_future_functcure_start+dt))))
         immediate_move_to_functional_cure_pathway = zeros(size(X));
-        if(scenario_FunctCure==I_CURE.Bepi)
+        if(strcmp(scenario_FunctCure,"BepiLike"))
             i_cure_elig_temp = i_bepi_eligible_if_already_Tx;  %% Considering those already on TDF Tx, so no need to worry about TDF age eligbility.
             p_cure_temp = funct_cure_params.p_Bepi;
             i_care_temp = i_appropriate_management;
-        elseif(scenario_FunctCure==I_CURE.future_funct_cure)
+        elseif(strcmp(scenario_FunctCure,"FutureCure"))
             i_cure_elig_temp = i_future_funct_cure_eligible;
             p_cure_temp = funct_cure_params.p_futurefunctcure;
             i_care_temp = [i_appropriate_management i_incare_nonadherent];
@@ -1265,596 +1338,595 @@ for time = TimeSteps
    
 
     %% Check if any additional screening needed:
-    if(~strcmp(scenario_AddScreenIntervention,"No additional screening"))
-        if contains(scenario_AddScreenIntervention,"Birth cohort screening")
-            if (time >= birth_cohort_testing_start && time <= birth_cohort_testing_end)
-                %%case I_NO_COHORT_TEST
-                %%fprintf("Running birth cohort testing and treatment at t=%6.4f",time)
-                BirthCohort_extrayears = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'BirthCohort_extrayears'),:).Value;
+    if(strcmp(this_scenario.BirthCohortScreen,"Yes"))
+        if (time >= birth_cohort_testing_start && time <= birth_cohort_testing_end)
+            %%case I_NO_COHORT_TEST
+            %%fprintf("Running birth cohort testing and treatment at t=%6.4f",time)
+            BirthCohort_extrayears = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'BirthCohort_extrayears'),:).Value;
 
-                BirthCohort_youngest_birth_year = Intervention_data_thiscountry.BirthCohortTest_year_first_BD + BirthCohort_extrayears;
-                %%case I_BIRTHCOHORT_SCREENING
-                %% Here we set up the number of people to test at each timestep for birth cohort testing:
-                if(time == birth_cohort_testing_start)
-                    % This is the index corresponding to the minumum age.
-                    % Note that we add 1 as an offset (as age 0 <-> index=1).
-                    i_cohortage_min = round((birth_cohort_testing_start-BirthCohort_youngest_birth_year)/dt) + 1; 
-                    i_cohortage_max = num_age_steps; % All individuals born before 1992 (no upper age limit).
-                    % Check I haven't accidentally made the min age>max age:
-                    assert(i_cohortage_max>i_cohortage_min)
-                    %% This is the diagnosis coverage we want to achieve in the birth cohort as a whole:
-                    birth_cohort_coverage = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Dx_birthcohort_coverage'),:).Value;
-                    %% Duration of birth cohort testing intervention (in years - note we multiply ):
-                    duration_birth_cohort_testing = birth_cohort_testing_end-birth_cohort_testing_start;
-                    %% Check the duration of testing is OK:
-                    assert(duration_birth_cohort_testing>0 && duration_birth_cohort_testing<num_years_simul)
-                    
-                    %% Note we should use next_X rather than X here:
-                    
-                    %% Note - the commented code below can be used if we want to set a treatment coverage target rather than a diagnosis target.
-                    %% To use - replace N_currentDx_in_birth_cohort with N_current_treatment_in_birth_cohort; with N_treateligible_in_birth_cohort.
-                    % if(i_cohortage_min<i30y)
-                    %     N_current_treatment_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_treatelig_under30, i_cohortage_min:(i30y-1), :, [i_appropriate_management i_incare_nonadherent]) ...
-                    %         + next_X(i_treatelig_30plus, i30y:i_cohortage_max, :, [i_appropriate_management i_incare_nonadherent]))))));
-                    %     N_treateligible_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_treatelig_under30, i_cohortage_min:(i30y-1), :, :) ...
-                    %         + next_X(i_treatelig_30plus, i30y:i_cohortage_max, :, :))))));
-                    % else
-                    %    %% Only age30+ in cohort, so eligibility is the same for all:
-                    %     N_current_treatment_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_treatelig_30plus, i_cohortage_min:i_cohortage_max, :, [i_appropriate_management i_incare_nonadherent]))))));
-                    %      N_treateligible_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_treatelig_30plus, i_cohortage_min:i_cohortage_max, :, :))))));
-                    % end
-
-                    %% Diagnosis if sAG positive chronic infection:
-                    N_currentDx_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_sAgpos_chronic, i_cohortage_min:i_cohortage_max, :, [i_appropriate_management i_incare_nonadherent i_outofcare]))))));
-                    N_sAgpos_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_sAgpos_chronic, i_cohortage_min:i_cohortage_max, :, :))))));
-                    
-                    assert(N_currentDx_in_birth_cohort>=0)
-                    assert(N_sAgpos_in_birth_cohort>0)
-                    assert(N_sAgpos_in_birth_cohort>=N_currentDx_in_birth_cohort)
-                    
-                    %% This is the percentage point increase required (among those not currently on treatment) to reach coverage target.
-                    %% *Note* - if functional cure is also available, some of these newly Dx will end up in functional cure.
-                    proportion_notcurrentlyDx_toDx = ((N_sAgpos_in_birth_cohort*birth_cohort_coverage) - N_currentDx_in_birth_cohort) / ...
-                        (N_sAgpos_in_birth_cohort - N_currentDx_in_birth_cohort);
-                    if(proportion_notcurrentlyDx_toDx<0)
-                        %% No birth cohort testing if Dx too high - e.g. in China
-                        proportion_notcurrentlyDx_toDx = 0;
-                    end
-                    
-                    fprintf("Birth cohort: proportion_notcurrentlyDx_toDx = %6.4f, current Dx=%6.4f at t=%6.4f \n",proportion_notcurrentlyDx_toDx, N_currentDx_in_birth_cohort/N_sAgpos_in_birth_cohort, time)
-                    assert(proportion_notcurrentlyDx_toDx<1)
-                    %% assert(proportion_notcurrentlyDx_toDx>0) %% This doesn't hold for China
-                    
-                    %% Note that "diagnosis" here means either diagnosing undiagnosed, or finding those out of care and potentially supporting them into care (the cascade is leaky so they may still not reenter care).
-                    %% As for proportion_notcurrentlyDx_toDx, some of these can go to functional cure pathway if available.
-                    moving_to_diagnosed_by_birthcohort_testing_per_timestep(i_sAgpos_chronic, i_cohortage_min:i_cohortage_max, :, [i_undiagnosed i_outofcare]) ...
-                        = dt * proportion_notcurrentlyDx_toDx * next_X(i_sAgpos_chronic, i_cohortage_min:i_cohortage_max, :, [i_undiagnosed i_outofcare])/duration_birth_cohort_testing;
-                    if(RUN_CHECKS==1)
-                        assert(all(all(all(all(moving_to_diagnosed_by_birthcohort_testing_per_timestep>=0)))))
-                    end
-                    %disp("Eligible for cohort treatment")
-                    %disp(squeeze(sum(sum(sum(sum(moving_to_diagnosed_by_birthcohort_testing_per_timestep,1),2),3),4)))
-                    %disp("At time")
-                    %disp(time)
-                end
+            BirthCohort_youngest_birth_year = Intervention_data_thiscountry.BirthCohortTest_year_first_BD + BirthCohort_extrayears;
+            %%case I_BIRTHCOHORT_SCREENING
+            %% Here we set up the number of people to test at each timestep for birth cohort testing:
+            if(time == birth_cohort_testing_start)
+                % This is the index corresponding to the minumum age.
+                % Note that we add 1 as an offset (as age 0 <-> index=1).
+                i_cohortage_min = round((birth_cohort_testing_start-BirthCohort_youngest_birth_year)/dt) + 1; 
+                i_cohortage_max = num_age_steps; % All individuals born before 1992 (no upper age limit).
+                % Check I haven't accidentally made the min age>max age:
+                assert(i_cohortage_max>i_cohortage_min)
+                %% This is the diagnosis coverage we want to achieve in the birth cohort as a whole:
+                birth_cohort_coverage = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Dx_birthcohort_coverage'),:).Value;
+                %% Duration of birth cohort testing intervention (in years - note we multiply ):
+                duration_birth_cohort_testing = birth_cohort_testing_end-birth_cohort_testing_start;
+                %% Check the duration of testing is OK:
+                assert(duration_birth_cohort_testing>0 && duration_birth_cohort_testing<num_years_simul)
                 
-                %% These are the steps carried out every timestep while the birth cohort testing is happening:
-
-                %% This is the adjustment factor for the age index to account for the time that has passed since the birth cohort started.
-                i_birth_cohort_offset = round((time-birth_cohort_testing_start)/dt);
-                moving_to_diagnosed_by_birthcohort_testing_this_timestep = zeros(size(X));
-                moving_to_diagnosed_by_birthcohort_testing_this_timestep(:, (i_cohortage_min+i_birth_cohort_offset):i_cohortage_max, :, :) ...
-                    = moving_to_diagnosed_by_birthcohort_testing_per_timestep(:, i_cohortage_min:(i_cohortage_max-i_birth_cohort_offset), :, :);
-                %% Set the earlier age group elements to zero if needed:
-                if(i_birth_cohort_offset>0)
-                    moving_to_diagnosed_by_birthcohort_testing_this_timestep(:, i_cohortage_min:(i_cohortage_min+i_birth_cohort_offset-1), :, :) ...
-                        = zeros(num_disease_states, i_birth_cohort_offset, num_sexes, num_treat_blocks);
-                end
-                %% Cap the number of people to move from a given compartment to be at most the number of people in that compartment right now:
-                %% CIASTO - removed MAX_COVERAGE_BIRTHCOHORT = 0.9
-                if(WARN_NEGATIVE==1)
-                    temp = next_X-moving_to_diagnosed_by_birthcohort_testing_this_timestep;
-                    if(min(min(min(min(temp))))<NEGATIVE_TOL)
-                        fprintf("Warning: moving_to_diagnosed_by_birthcohort_testing_this_timestep is bigger than next_X at t=%6.4f. The biggest difference is=%6.4f \n",time,min(min(min(min(temp)))))
-                    end
-                end
-
-                moving_to_diagnosed_by_birthcohort_testing_this_timestep(moving_to_diagnosed_by_birthcohort_testing_this_timestep>next_X) = ...
-                     next_X(moving_to_diagnosed_by_birthcohort_testing_this_timestep>next_X);
-
-
-                %% Now deal with functional cure and birth cohort testing:
-                if((scenario_FunctCure==I_CURE.Bepi && time>=funct_cure_params.T_Bepi_start) || ...
-                    (scenario_FunctCure==I_CURE.future_funct_cure && time>=funct_cure_params.T_future_functcure_start))
-
-                    moving_to_functcure_pathway_by_birthcohort_testing_this_dt = zeros(size(X));
-                    if(scenario_FunctCure==I_CURE.Bepi)
-                        %% For Bepi we need to take into account TDF eligibility and adherence:
-                        moving_to_functcure_pathway_by_birthcohort_testing_this_dt(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed) = ...
-                            funct_cure_params.p_Bepi * prop_adhere_treatment * (1-birthcohort_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_birthcohort_testing_this_timestep(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed);
-                        moving_to_functcure_pathway_by_birthcohort_testing_this_dt(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed) = ...
-                            funct_cure_params.p_Bepi * prop_adhere_treatment * (1-birthcohort_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_birthcohort_testing_this_timestep(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed);
-                    else
-                        %% Unlike the Bepi-like functional cure, we don't need adherence (note also the missing "prop_adhere_treatment" in moving_to_functcure_pathway_by_birthcohort_testing_this_dt).
-                        moving_to_functcure_pathway_by_birthcohort_testing_this_dt(i_future_funct_cure_eligible,:,:,i_undiagnosed) = ...
-                            funct_cure_params.p_futurefunctcure * (1-birthcohort_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_birthcohort_testing_this_timestep(i_future_funct_cure_eligible,:,:,i_undiagnosed);
-                    end
-                    %% Remove people going to functional cure from the other newly diagnosed individuals as they go a separate pathway:
-                    moving_to_diagnosed_by_birthcohort_testing_this_timestep = moving_to_diagnosed_by_birthcohort_testing_this_timestep...
-                        - moving_to_functcure_pathway_by_birthcohort_testing_this_dt;
-                    
-                    if(RUN_CHECKS==1)
-                        assert(all(all(all(all(moving_to_functcure_pathway_by_birthcohort_testing_this_dt>=0)))))
-                        assert(all(all(all(all(moving_to_functcure_pathway_by_birthcohort_testing_this_dt<=next_X)))))
-                        assert(all(all(all(all(moving_to_diagnosed_by_birthcohort_testing_this_timestep>=0)))))
-                    end                    
-
-                    %% By convention, move all the functional cure pathway people into "appropriate management
-                    next_X = next_X - moving_to_functcure_pathway_by_birthcohort_testing_this_dt;
-                    next_X(i_funct_cure_path, :, :, i_appropriate_management) = ...
-                        next_X(i_funct_cure_path, :, :, i_appropriate_management) ...
-                        + sum(sum(moving_to_functcure_pathway_by_birthcohort_testing_this_dt,1),4);
-
-                    n_funct_cure_pathway_birthcohort = sum(sum(sum(sum(moving_to_functcure_pathway_by_birthcohort_testing_this_dt,1),2),3),4);
-                    if(time==floor(time) && time<2035)
-                        fprintf("Birth cohort funct cure starters =%6.4f at t=%6.4f \n",n_funct_cure_pathway_birthcohort,time)
-                    end
-                else
-                    n_funct_cure_pathway_birthcohort = 0;
-                end
-                %% End of functional cure block.
-
-
-                %% Now move people who were diagnosed (or linked back into care) via birth cohort testing:
-                %% This is the number of people who are getting Dx/linked to care (regardless of whether they are undiagnosed or out of care):
-                moving_to_Dx_by_birthcohorttest_this_tstep_by_nathist_age_sex = sum(moving_to_diagnosed_by_birthcohort_testing_this_timestep, 4);
-                next_X(:, :, :, [i_undiagnosed i_outofcare]) = next_X(:, :, :, [i_undiagnosed i_outofcare]) - moving_to_diagnosed_by_birthcohort_testing_this_timestep(:, :, :, [i_undiagnosed i_outofcare]);
-                next_X(:, :, :, i_appropriate_management) = next_X(:, :, :, i_appropriate_management) + prop_adhere_treatment*(1-birthcohort_prop_Dx_outofcare)*moving_to_Dx_by_birthcohorttest_this_tstep_by_nathist_age_sex;
-                next_X(:, :, :, i_incare_nonadherent) = next_X(:, :, :, i_incare_nonadherent) + (1-prop_adhere_treatment)*(1-birthcohort_prop_Dx_outofcare)*moving_to_Dx_by_birthcohorttest_this_tstep_by_nathist_age_sex;
-                next_X(:, :, :, i_outofcare) = next_X(:, :, :, i_outofcare) + birthcohort_prop_Dx_outofcare*moving_to_Dx_by_birthcohorttest_this_tstep_by_nathist_age_sex;
-                
-                %% Count the number of tests done. 
-                ntests = sum(sum(sum(moving_to_Dx_by_birthcohorttest_this_tstep_by_nathist_age_sex))) + n_funct_cure_pathway_birthcohort;
-            end 
-        end %% End of birth cohort screening
-
-        if contains(scenario_AddScreenIntervention,"ANC screening")
-            t_ANC = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Dx_ANCtesting_T_start'),:).StartValue;
-            if (time>=t_ANC)
-                %% This is the % of women undergoing ANC testing this timestep in each age group:                
-
-                %% scenario_data_ANCHBVtestingbyage_thiscountry has % of women (by 5 yr age group, 15-49) who would go to ANC and would get a test (using HIV testing as a proxy for HBV).
-                %% The denominator is all women. This is outputted every 5 years (the original dataset is 1950-2095 but I cut it to 2025-2100 - alter ANC_testing_analysis.R if extra years needed).
-                %% Firstly we need to work out what two timepoints (every 5 yrs) we need to interpolate between:
-                
-                %% For time after 2095 we use the 2095 value.
-                if(time<=2095)
-                    delta_t = mod(time,5); %% How much time has passed since last multiple of 5 yrs.
-                    t0 = time - delta_t;
-                    %%t1 = t0 + 5; %% Next multiple of 5.
-                    %% columns 3-end have the ANC testing data:
-                    temp_y0 = table2array(scenario_data_ANCHBVtestingbyage_thiscountry(scenario_data_ANCHBVtestingbyage_thiscountry.Year==t0,3:end));
-                    temp_y1 = table2array(scenario_data_ANCHBVtestingbyage_thiscountry(scenario_data_ANCHBVtestingbyage_thiscountry.Year==t0,3:end));
-                    annual_ANC_test_acceptHBVtest_15_49 = temp_y1*delta_t/5.0 + temp_y0*(5-delta_t)/5.0;
-                else
-                    annual_ANC_test_acceptHBVtest_15_49 = table2array(scenario_data_ANCHBVtestingbyage_thiscountry(scenario_data_ANCHBVtestingbyage_thiscountry.Year==2095,3:end));
-                end
-
-                assert(length(annual_ANC_test_acceptHBVtest_15_49)==7)
-                %%annual_ANC_test_acceptHBVtest_15_49 = [0.02,0.04,0.05,0.05,0.02,0.01,0.005];
-
-                %% Add in the 0-14 and 50+ age groups:
-                annual_ANC_test_acceptHBVtest = [0,0,0,annual_ANC_test_acceptHBVtest_15_49,0,0,0,0,0,0,0,0,0,0];
-                %% Check that this is 20 (0-99 in 5 year age groups)
-                assert(length(annual_ANC_test_acceptHBVtest)==20)
-
-                ANC_testing_by_age = annual_ANC_test_acceptHBVtest(agegroups_5yr);
-                %% Percentage of people (by age and sex) getting ANC tested - men + women not going to ANC are zero.
-                ANC_testing = zeros(num_disease_states, num_age_steps, num_sexes, num_treat_blocks);
-                %% Testing over chronic stages:
-                ANC_testing(i_ImmTol, : ,i_female, i_undiagnosed) = ANC_testing_by_age;
-                ANC_testing(i_ImmReact,:,i_female,i_undiagnosed) = ANC_testing_by_age;
-                ANC_testing(i_AsymptCarr,:,i_female,i_undiagnosed) = ANC_testing_by_age;
-                ANC_testing(i_Chronic,:,i_female,i_undiagnosed) = ANC_testing_by_age;
-                ANC_testing(i_CompCirr,:,i_female,i_undiagnosed) = ANC_testing_by_age;
-                ANC_testing(i_DecompCirr,:,i_female,i_undiagnosed) = ANC_testing_by_age;
-                ANC_testing(i_HCC,:,i_female,i_undiagnosed) = ANC_testing_by_age;
-                %% Assume ANC testing also reaches those previously diagnosed but out of care:
-                ANC_testing(i_ImmTol, : ,i_female, i_outofcare) = ANC_testing_by_age;
-                ANC_testing(i_ImmReact,:,i_female,i_outofcare) = ANC_testing_by_age;
-                ANC_testing(i_AsymptCarr,:,i_female,i_outofcare) = ANC_testing_by_age;
-                ANC_testing(i_Chronic,:,i_female,i_outofcare) = ANC_testing_by_age;
-                ANC_testing(i_CompCirr,:,i_female,i_outofcare) = ANC_testing_by_age;
-                ANC_testing(i_DecompCirr,:,i_female,i_outofcare) = ANC_testing_by_age;
-                ANC_testing(i_HCC,:,i_female,i_outofcare) = ANC_testing_by_age;
-
-
                 %% Note we should use next_X rather than X here:
-                moving_to_diagnosed_by_ANC_testing_this_timestep = dt * ANC_testing .* next_X; 
-
-                if(WARN_NEGATIVE==1)
-                    temp = next_X-moving_to_diagnosed_by_ANC_testing_this_timestep;
-                    if(min(min(min(min(temp))))<NEGATIVE_TOL)
-                        fprintf("Warning: moving_to_diagnosed_by_ANC_testing_this_timestep is bigger than next_X at t=%6.4f. The biggest difference is=%6.4f \n",time,min(min(min(min(temp)))))
-                    end
-                end
-
-
-                %% This line caps the number of people moving at this timestep in a given compartment to be at most next_X in that compartment.
-                moving_to_diagnosed_by_ANC_testing_this_timestep(moving_to_diagnosed_by_ANC_testing_this_timestep>(MAX_COVERAGE_ANCtesting*next_X)) = ... 
-                    MAX_COVERAGE_ANCtesting * next_X(moving_to_diagnosed_by_ANC_testing_this_timestep>(MAX_COVERAGE_ANCtesting*next_X));
-
-                if(RUN_CHECKS==1)
-                    assert(all(all(all(all(moving_to_diagnosed_by_ANC_testing_this_timestep(:,:,i_female,:)>=0)))))
-                    assert(all(all(all(all(moving_to_diagnosed_by_ANC_testing_this_timestep(:,:,i_male,:)==0)))))
-                end
-
-
-                %% Now deal with functional cure and ANC screening:
-                if((scenario_FunctCure==I_CURE.Bepi && time>=funct_cure_params.T_Bepi_start) || ...
-                    (scenario_FunctCure==I_CURE.future_funct_cure && time>=funct_cure_params.T_future_functcure_start))
-
-                    moving_to_functcure_pathway_by_ANC_testing_this_dt = zeros(size(X));
-                    if(scenario_FunctCure==I_CURE.Bepi)
-                        %% For Bepi we need to take into account TDF eligibility and adherence:
-                        moving_to_functcure_pathway_by_ANC_testing_this_dt(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed) = ...
-                            funct_cure_params.p_Bepi * prop_adhere_treatment * (1-ANCtesting_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_ANC_testing_this_timestep(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed);
-                        moving_to_functcure_pathway_by_ANC_testing_this_dt(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed) = ...
-                            funct_cure_params.p_Bepi * prop_adhere_treatment * (1-ANCtesting_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_ANC_testing_this_timestep(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed);
-                    else
-                        %% Unlike the Bepi-like functional cure, we don't need adherence (note also the missing "prop_adhere_treatment" in moving_to_functcure_pathway_by_birthcohort_testing_this_dt).
-                        moving_to_functcure_pathway_by_ANC_testing_this_dt(i_future_funct_cure_eligible,:,:,i_undiagnosed) = ...
-                            funct_cure_params.p_futurefunctcure * (1-ANCtesting_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_ANC_testing_this_timestep(i_future_funct_cure_eligible,:,:,i_undiagnosed);
-                    end
-                    %% Remove people going to functional cure from the other newly diagnosed individuals as they go a separate pathway:
-                    moving_to_diagnosed_by_ANC_testing_this_timestep = moving_to_diagnosed_by_ANC_testing_this_timestep...
-                        - moving_to_functcure_pathway_by_ANC_testing_this_dt;
-
-                    if(RUN_CHECKS==1)
-                        assert(all(all(all(all(moving_to_functcure_pathway_by_ANC_testing_this_dt>=0)))))
-                        assert(all(all(all(all(moving_to_functcure_pathway_by_ANC_testing_this_dt<=next_X)))))
-                        assert(all(all(all(all(moving_to_diagnosed_by_ANC_testing_this_timestep>=0)))))
-                    end
-
-                    %% By convention, move all the functional cure pathway people into "appropriate management
-                    next_X = next_X - moving_to_functcure_pathway_by_ANC_testing_this_dt;
-                    next_X(i_funct_cure_path, :, :, i_appropriate_management) = ...
-                        next_X(i_funct_cure_path, :, :, i_appropriate_management) ...
-                        + sum(sum(moving_to_functcure_pathway_by_ANC_testing_this_dt,1),4);
-                    n_funct_cure_pathway_ANC = sum(sum(sum(sum(moving_to_functcure_pathway_by_ANC_testing_this_dt,1),2),3),4);
-                    if(time==floor(time) && time<2035)
-                        fprintf("ANC screening funct cure starters =%6.4f at t=%6.4f \n",n_funct_cure_pathway_ANC,time)
-                    end
-                else
-                    n_funct_cure_pathway_ANC = 0;
-                end
-                %% End of ANC screening functional cure block.
-
-
-                % if(time<2028)
-                %     fprintf("Eligible for ANC treatment: %6.4f at time %6.4f\n",sum(sum(sum(sum(moving_to_diagnosed_by_ANC_testing_this_timestep,1),2),3),4), time)
+                
+                %% Note - the commented code below can be used if we want to set a treatment coverage target rather than a diagnosis target.
+                %% To use - replace N_currentDx_in_birth_cohort with N_current_treatment_in_birth_cohort; with N_treateligible_in_birth_cohort.
+                % if(i_cohortage_min<i30y)
+                %     N_current_treatment_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_treatelig_under30, i_cohortage_min:(i30y-1), :, [i_appropriate_management i_incare_nonadherent]) ...
+                %         + next_X(i_treatelig_30plus, i30y:i_cohortage_max, :, [i_appropriate_management i_incare_nonadherent]))))));
+                %     N_treateligible_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_treatelig_under30, i_cohortage_min:(i30y-1), :, :) ...
+                %         + next_X(i_treatelig_30plus, i30y:i_cohortage_max, :, :))))));
+                % else
+                %    %% Only age30+ in cohort, so eligibility is the same for all:
+                %     N_current_treatment_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_treatelig_30plus, i_cohortage_min:i_cohortage_max, :, [i_appropriate_management i_incare_nonadherent]))))));
+                %      N_treateligible_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_treatelig_30plus, i_cohortage_min:i_cohortage_max, :, :))))));
                 % end
-                %disp("Eligible for ANC treatment")
-                %disp(sum(sum(sum(sum(moving_to_diagnosed_by_ANC_testing_per_timestep,1),2),3),4))
+
+                %% Diagnosis if sAG positive chronic infection:
+                N_currentDx_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_sAgpos_chronic, i_cohortage_min:i_cohortage_max, :, [i_appropriate_management i_incare_nonadherent i_outofcare]))))));
+                N_sAgpos_in_birth_cohort = squeeze(sum(sum(sum(sum(next_X(i_sAgpos_chronic, i_cohortage_min:i_cohortage_max, :, :))))));
+                
+                assert(N_currentDx_in_birth_cohort>=0)
+                assert(N_sAgpos_in_birth_cohort>0)
+                assert(N_sAgpos_in_birth_cohort>=N_currentDx_in_birth_cohort)
+                
+                %% This is the percentage point increase required (among those not currently on treatment) to reach coverage target.
+                %% *Note* - if functional cure is also available, some of these newly Dx will end up in functional cure.
+                proportion_notcurrentlyDx_toDx = ((N_sAgpos_in_birth_cohort*birth_cohort_coverage) - N_currentDx_in_birth_cohort) / ...
+                    (N_sAgpos_in_birth_cohort - N_currentDx_in_birth_cohort);
+                if(proportion_notcurrentlyDx_toDx<0)
+                    %% No birth cohort testing if Dx too high - e.g. in China
+                    proportion_notcurrentlyDx_toDx = 0;
+                end
+                
+                fprintf("Birth cohort: proportion_notcurrentlyDx_toDx = %6.4f, current Dx=%6.4f at t=%6.4f \n",proportion_notcurrentlyDx_toDx, N_currentDx_in_birth_cohort/N_sAgpos_in_birth_cohort, time)
+                assert(proportion_notcurrentlyDx_toDx<1)
+                %% assert(proportion_notcurrentlyDx_toDx>0) %% This doesn't hold for China
+                
+                %% Note that "diagnosis" here means either diagnosing undiagnosed, or finding those out of care and potentially supporting them into care (the cascade is leaky so they may still not reenter care).
+                %% As for proportion_notcurrentlyDx_toDx, some of these can go to functional cure pathway if available.
+                moving_to_diagnosed_by_birthcohort_testing_per_timestep(i_sAgpos_chronic, i_cohortage_min:i_cohortage_max, :, [i_undiagnosed i_outofcare]) ...
+                    = dt * proportion_notcurrentlyDx_toDx * next_X(i_sAgpos_chronic, i_cohortage_min:i_cohortage_max, :, [i_undiagnosed i_outofcare])/duration_birth_cohort_testing;
+                if(RUN_CHECKS==1)
+                    assert(all(all(all(all(moving_to_diagnosed_by_birthcohort_testing_per_timestep>=0)))))
+                end
+                %disp("Eligible for cohort treatment")
+                %disp(squeeze(sum(sum(sum(sum(moving_to_diagnosed_by_birthcohort_testing_per_timestep,1),2),3),4)))
                 %disp("At time")
                 %disp(time)
-                %fprintf("Eligible for ANC treatment %d at time %d",sum(sum(sum(sum(moving_to_diagnosed_by_ANC_testing_this_timestep,1),2),3),4),time)
-
-                %% Now move people who were diagnosed (or linked back into care) via ANC testing:
-                %% This is the number of people who are getting Dx/linked to care (regardless of whether they are undiagnosed or out of care):
-                sum_moving_to_diagnosed_by_ANC_testing_this_timestep = sum(moving_to_diagnosed_by_ANC_testing_this_timestep, 4);
-                next_X(:, :, :, [i_undiagnosed i_outofcare]) = next_X(:, :, :, [i_undiagnosed i_outofcare]) - moving_to_diagnosed_by_ANC_testing_this_timestep(:, :, :, [i_undiagnosed i_outofcare]);
-                next_X(:, :, :, i_appropriate_management) = next_X(:, :, :, i_appropriate_management) + prop_adhere_treatment*(1-ANCtesting_prop_Dx_outofcare)*sum_moving_to_diagnosed_by_ANC_testing_this_timestep;
-                next_X(:, :, :, i_incare_nonadherent) = next_X(:, :, :, i_incare_nonadherent) + (1-prop_adhere_treatment)*(1-ANCtesting_prop_Dx_outofcare)*sum_moving_to_diagnosed_by_ANC_testing_this_timestep;
-                %% We allow some people who are "re-diagnosed" (i.e. previously Dx but out-of-care) to be re-tested but end up out of care again.
-                %% Also some people previously undiagnosed end up out-of-care.
-                next_X(:, :, :, i_outofcare) = next_X(:, :, :, i_outofcare) + ANCtesting_prop_Dx_outofcare*sum_moving_to_diagnosed_by_ANC_testing_this_timestep;
             end
-        end %% End of ANC screening
-
-        if (contains(scenario_AddScreenIntervention,"Community screening") || contains(scenario_AddScreenIntervention,"Perfect community screening"))
-
-            %% Load community screening parameters:
-            if contains(scenario_AddScreenIntervention,"Community screening")
-                community_screening_coverage = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'DX_community_screening_coverage'),:).Value;
-            elseif contains(scenario_AddScreenIntervention,"Perfect community screening")
-                community_screening_coverage = 1.0;
-            else
-                disp("***ERROR - Unknown screening scenario. Exiting")
-                return
-            end
-            community_screening_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Dx_T_community_screening'),:).StartValue;
-            community_screening_end = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Dx_T_community_screening'),:).EndValue;
-            community_screening_min_age = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Dx_community_screening_min_age'),:).Value;
-            community_screening_max_age = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Dx_community_screening_max_age'),:).Value;
-            i_screeningage_min = round(community_screening_min_age/dt); % Individuals born before 1992
-            i_screeningage_max = round(community_screening_max_age/dt); % All individuals born before 1992 (no upper age limit).
-            % Check I haven't accidentally made the min age>max age:
-            assert(i_screeningage_max>i_screeningage_min)
-            assert(i_screeningage_max<=num_age_steps)
             
-            if (time>=community_screening_start && time<=community_screening_end)        
-                %% At the beginning work out how many people need to move each timestep:
-                if(time==community_screening_start)
-                    duration_community_screening = community_screening_end-community_screening_start;
-                    %% Check the duration of testing is OK:
-                    assert(duration_community_screening>0 && community_screening_end<end_year_simul)
-                    
-                    %% Use this code if the target for community screening is % on treatment rather than % diagnosed.
-                    % if(i_screeningage_min<i30y)
-                    %     N_current_treatment_by_community_screening = squeeze(sum(sum(sum(sum(next_X(i_treatelig_under30, i_screeningage_min:(i30y-1), :, [i_appropriate_management i_incare_nonadherent]) ...
-                    %         + next_X(i_treatelig_30plus, i30y:i_screeningage_max, :, [i_appropriate_management i_incare_nonadherent]))))));
-                    %     N_treateligible_by_community_screening = squeeze(sum(sum(sum(sum(next_X(i_treatelig_under30, i_screeningage_min:(i30y-1), :, :) ...
-                    %         + next_X(i_treatelig_30plus, i30y:i_screeningage_max, :, :))))));
-                    % else
-                    %     %% Only age30+ in cohort, so eligibility is the same for all:
-                    %     N_current_treatment_by_community_screening = squeeze(sum(sum(sum(sum(next_X(i_treatelig_30plus, i_screeningage_min:i_screeningage_max, :, [i_appropriate_management i_incare_nonadherent]))))));
-                    %     N_treateligible_by_community_screening = squeeze(sum(sum(sum(sum(next_X(i_treatelig_30plus, i_screeningage_min:i_screeningage_max, :, :))))));
-                    % end
+            %% These are the steps carried out every timestep while the birth cohort testing is happening:
 
-                    N_currentDx_in_community_screening = squeeze(sum(sum(sum(sum(next_X(i_sAgpos_chronic, i_screeningage_min:i_screeningage_max, :, [i_appropriate_management i_incare_nonadherent i_outofcare]))))));
-                    N_sAgpos_in_community_screening = squeeze(sum(sum(sum(sum(next_X(i_sAgpos_chronic, i_screeningage_min:i_screeningage_max, :, :))))));
-                    
-                    assert(N_currentDx_in_community_screening>=0)
-                    assert(N_sAgpos_in_community_screening>0)
-                    assert(N_sAgpos_in_community_screening>=N_currentDx_in_community_screening)
-
-                    %% This is the percentage point increase required (among those not currently diagnosed) to reach coverage target.
-                    proportion_notcurrentlyDx_toDx = ((N_sAgpos_in_community_screening*community_screening_coverage) - N_currentDx_in_community_screening) / ...
-                        (N_sAgpos_in_community_screening - N_currentDx_in_community_screening);
-                    %% No community screening if Dx too high - e.g. in China
-                    if(proportion_notcurrentlyDx_toDx<0)
-                        %% CIASTO
-                        if(WARN_NEGATIVE==1)
-                            if(~strcmp(ISO,"CHN"))  %% Exclude countries with existing high Dx (China)
-                                fprintf("Warning - community screening proportion_notcurrentlyDx_toDx=%6.4f at t=%6.4f \n",proportion_notcurrentlyDx_toDx,time)
-                            end
-                        end
-                        proportion_notcurrentlyDx_toDx = 0;
-                    end
-                    
-                    %% Note that "diagnosis" here means either diagnosing undiagnosed, or finding those out of care and potentially supporting them into care (the cascade is leaky so they may still not reenter care).
-                    %% Note we should use next_X rather than X here:
-                    moving_to_diagnosed_by_community_screening_per_timestep(i_sAgpos_chronic, i_screeningage_min:i_screeningage_max, :, [i_undiagnosed i_outofcare]) ...
-                        = dt * proportion_notcurrentlyDx_toDx * next_X(i_sAgpos_chronic, i_screeningage_min:i_screeningage_max, :, [i_undiagnosed i_outofcare])/duration_community_screening;
-
-                    if(RUN_CHECKS==1)
-                        assert(all(all(all(all(moving_to_diagnosed_by_community_screening_per_timestep>=0)))))
-                    end
-                    %disp("Community screening eligibles")
-                    %disp(squeeze(sum(sum(sum(sum(moving_to_diagnosed_by_community_screening_per_timestep,1),2),3),4)))
-                    %disp("At time")
-                    %disp(time)
+            %% This is the adjustment factor for the age index to account for the time that has passed since the birth cohort started.
+            i_birth_cohort_offset = round((time-birth_cohort_testing_start)/dt);
+            moving_to_diagnosed_by_birthcohort_testing_this_timestep = zeros(size(X));
+            moving_to_diagnosed_by_birthcohort_testing_this_timestep(:, (i_cohortage_min+i_birth_cohort_offset):i_cohortage_max, :, :) ...
+                = moving_to_diagnosed_by_birthcohort_testing_per_timestep(:, i_cohortage_min:(i_cohortage_max-i_birth_cohort_offset), :, :);
+            %% Set the earlier age group elements to zero if needed:
+            if(i_birth_cohort_offset>0)
+                moving_to_diagnosed_by_birthcohort_testing_this_timestep(:, i_cohortage_min:(i_cohortage_min+i_birth_cohort_offset-1), :, :) ...
+                    = zeros(num_disease_states, i_birth_cohort_offset, num_sexes, num_treat_blocks);
+            end
+            %% Cap the number of people to move from a given compartment to be at most the number of people in that compartment right now:
+            %% CIASTO - removed MAX_COVERAGE_BIRTHCOHORT = 0.9
+            if(WARN_NEGATIVE==1)
+                temp = next_X-moving_to_diagnosed_by_birthcohort_testing_this_timestep;
+                if(min(min(min(min(temp))))<NEGATIVE_TOL)
+                    fprintf("Warning: moving_to_diagnosed_by_birthcohort_testing_this_timestep is bigger than next_X at t=%6.4f. The biggest difference is=%6.4f \n",time,min(min(min(min(temp)))))
                 end
-                
-                assert(time<=community_screening_end);
-                %% This is the adjustment factor for the age index to account for the time that has passed since the birth cohort started.
-                i_community_screening = round((time-community_screening_start)/dt);
-                i_max = min((i_screeningage_max+i_community_screening),num_age_steps);
-                %% For interventions with no maximum, this ensures we don't exceed the highest index:
-                i_trunc = max((i_screeningage_max+i_community_screening-i_max),0);
-                
-                %% Copy the number of people who need to be screened this timestep (taking into account the fact that they have aged):
-                moving_to_diagnosed_by_community_screening_this_timestep = zeros(size(X));
-                moving_to_diagnosed_by_community_screening_this_timestep(:, (i_screeningage_min+i_community_screening):i_max, :, :) ...
-                    = moving_to_diagnosed_by_community_screening_per_timestep(:, i_screeningage_min:(i_screeningage_max-i_trunc), :, :);
+            end
+
+            moving_to_diagnosed_by_birthcohort_testing_this_timestep(moving_to_diagnosed_by_birthcohort_testing_this_timestep>next_X) = ...
+                 next_X(moving_to_diagnosed_by_birthcohort_testing_this_timestep>next_X);
 
 
-                %% Set the earlier age group elements to zero if needed:
-                if(i_community_screening>0)
-                    moving_to_diagnosed_by_community_screening_this_timestep(:, i_screeningage_min:(i_screeningage_min+i_community_screening-1), :, :) ...
-                        = zeros(num_disease_states, i_community_screening, num_sexes, num_treat_blocks);
+            %% Now deal with functional cure and birth cohort testing:
+            if((strcmp(scenario_FunctCure,"BepiLike") && time>=funct_cure_params.T_Bepi_start) || ...
+                (strcmp(scenario_FunctCure,"FutureCure") && time>=funct_cure_params.T_future_functcure_start))
+
+                moving_to_functcure_pathway_by_birthcohort_testing_this_dt = zeros(size(X));
+                if(strcmp(scenario_FunctCure,"BepiLike"))
+                    %% For Bepi we need to take into account TDF eligibility and adherence:
+                    moving_to_functcure_pathway_by_birthcohort_testing_this_dt(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed) = ...
+                        funct_cure_params.p_Bepi * prop_adhere_treatment * (1-birthcohort_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_birthcohort_testing_this_timestep(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed);
+                    moving_to_functcure_pathway_by_birthcohort_testing_this_dt(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed) = ...
+                        funct_cure_params.p_Bepi * prop_adhere_treatment * (1-birthcohort_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_birthcohort_testing_this_timestep(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed);
+                else
+                    %% Unlike the Bepi-like functional cure, we don't need adherence (note also the missing "prop_adhere_treatment" in moving_to_functcure_pathway_by_birthcohort_testing_this_dt).
+                    moving_to_functcure_pathway_by_birthcohort_testing_this_dt(i_future_funct_cure_eligible,:,:,i_undiagnosed) = ...
+                        funct_cure_params.p_futurefunctcure * (1-birthcohort_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_birthcohort_testing_this_timestep(i_future_funct_cure_eligible,:,:,i_undiagnosed);
                 end
-
-                %% Ensure we never go below 0:
-                if(WARN_NEGATIVE==1)
-                    temp = next_X-moving_to_diagnosed_by_community_screening_this_timestep;
-                    if(min(min(min(min(temp))))<NEGATIVE_TOL)
-                        fprintf("Warning: moving_to_diagnosed_by_community_screening_this_timestep is bigger than next_X at t=%6.4f. The biggest difference is=%6.4f \n",time,min(min(min(min(temp)))))
-                    end
-                end
-                %% For any elements of moving_to_diagnosed_by_community_screening_this_timestep which are > than the corresponding element in next_X, set that to be the value in next_X:
-                moving_to_diagnosed_by_community_screening_this_timestep(moving_to_diagnosed_by_community_screening_this_timestep>next_X) ...
-                    = next_X(moving_to_diagnosed_by_community_screening_this_timestep>next_X);
+                %% Remove people going to functional cure from the other newly diagnosed individuals as they go a separate pathway:
+                moving_to_diagnosed_by_birthcohort_testing_this_timestep = moving_to_diagnosed_by_birthcohort_testing_this_timestep...
+                    - moving_to_functcure_pathway_by_birthcohort_testing_this_dt;
                 
                 if(RUN_CHECKS==1)
-                    assert(all(all(all(all(moving_to_diagnosed_by_community_screening_this_timestep>=0)))))
+                    assert(all(all(all(all(moving_to_functcure_pathway_by_birthcohort_testing_this_dt>=0)))))
+                    assert(all(all(all(all(moving_to_functcure_pathway_by_birthcohort_testing_this_dt<=next_X)))))
+                    assert(all(all(all(all(moving_to_diagnosed_by_birthcohort_testing_this_timestep>=0)))))
+                end                    
+
+                %% By convention, move all the functional cure pathway people into "appropriate management
+                next_X = next_X - moving_to_functcure_pathway_by_birthcohort_testing_this_dt;
+                next_X(i_funct_cure_path, :, :, i_appropriate_management) = ...
+                    next_X(i_funct_cure_path, :, :, i_appropriate_management) ...
+                    + sum(sum(moving_to_functcure_pathway_by_birthcohort_testing_this_dt,1),4);
+
+                n_funct_cure_pathway_birthcohort = sum(sum(sum(sum(moving_to_functcure_pathway_by_birthcohort_testing_this_dt,1),2),3),4);
+                if(time==floor(time) && time<2035)
+                    fprintf("Birth cohort funct cure starters =%6.4f at t=%6.4f \n",n_funct_cure_pathway_birthcohort,time)
+                end
+            else
+                n_funct_cure_pathway_birthcohort = 0;
+            end
+            %% End of functional cure block.
+
+
+            %% Now move people who were diagnosed (or linked back into care) via birth cohort testing:
+            %% This is the number of people who are getting Dx/linked to care (regardless of whether they are undiagnosed or out of care):
+            moving_to_Dx_by_birthcohorttest_this_tstep_by_nathist_age_sex = sum(moving_to_diagnosed_by_birthcohort_testing_this_timestep, 4);
+            next_X(:, :, :, [i_undiagnosed i_outofcare]) = next_X(:, :, :, [i_undiagnosed i_outofcare]) - moving_to_diagnosed_by_birthcohort_testing_this_timestep(:, :, :, [i_undiagnosed i_outofcare]);
+            next_X(:, :, :, i_appropriate_management) = next_X(:, :, :, i_appropriate_management) + prop_adhere_treatment*(1-birthcohort_prop_Dx_outofcare)*moving_to_Dx_by_birthcohorttest_this_tstep_by_nathist_age_sex;
+            next_X(:, :, :, i_incare_nonadherent) = next_X(:, :, :, i_incare_nonadherent) + (1-prop_adhere_treatment)*(1-birthcohort_prop_Dx_outofcare)*moving_to_Dx_by_birthcohorttest_this_tstep_by_nathist_age_sex;
+            next_X(:, :, :, i_outofcare) = next_X(:, :, :, i_outofcare) + birthcohort_prop_Dx_outofcare*moving_to_Dx_by_birthcohorttest_this_tstep_by_nathist_age_sex;
+            
+            %% Count the number of tests done. 
+            ntests = sum(sum(sum(moving_to_Dx_by_birthcohorttest_this_tstep_by_nathist_age_sex))) + n_funct_cure_pathway_birthcohort;
+        end 
+    end %% End of birth cohort screening
+    if(strcmp(this_scenario.ANCscreen,"Yes"))
+        t_ANC = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Dx_ANCtesting_T_start'),:).StartValue;
+        if (time>=t_ANC)
+            %% This is the % of women undergoing ANC testing this timestep in each age group:                
+
+            %% scenario_data_ANCHBVtestingbyage_thiscountry has % of women (by 5 yr age group, 15-49) who would go to ANC and would get a test (using HIV testing as a proxy for HBV).
+            %% The denominator is all women. This is outputted every 5 years (the original dataset is 1950-2095 but I cut it to 2025-2100 - alter ANC_testing_analysis.R if extra years needed).
+            %% Firstly we need to work out what two timepoints (every 5 yrs) we need to interpolate between:
+            
+            %% For time after 2095 we use the 2095 value.
+            if(time<=2095)
+                delta_t = mod(time,5); %% How much time has passed since last multiple of 5 yrs.
+                t0 = time - delta_t;
+                %%t1 = t0 + 5; %% Next multiple of 5.
+                %% columns 3-end have the ANC testing data:
+                temp_y0 = table2array(scenario_data_ANCHBVtestingbyage_thiscountry(scenario_data_ANCHBVtestingbyage_thiscountry.Year==t0,3:end));
+                temp_y1 = table2array(scenario_data_ANCHBVtestingbyage_thiscountry(scenario_data_ANCHBVtestingbyage_thiscountry.Year==t0,3:end));
+                annual_ANC_test_acceptHBVtest_15_49 = temp_y1*delta_t/5.0 + temp_y0*(5-delta_t)/5.0;
+            else
+                annual_ANC_test_acceptHBVtest_15_49 = table2array(scenario_data_ANCHBVtestingbyage_thiscountry(scenario_data_ANCHBVtestingbyage_thiscountry.Year==2095,3:end));
+            end
+
+            assert(length(annual_ANC_test_acceptHBVtest_15_49)==7)
+            %%annual_ANC_test_acceptHBVtest_15_49 = [0.02,0.04,0.05,0.05,0.02,0.01,0.005];
+
+            %% Add in the 0-14 and 50+ age groups:
+            annual_ANC_test_acceptHBVtest = [0,0,0,annual_ANC_test_acceptHBVtest_15_49,0,0,0,0,0,0,0,0,0,0];
+            %% Check that this is 20 (0-99 in 5 year age groups)
+            assert(length(annual_ANC_test_acceptHBVtest)==20)
+
+            ANC_testing_by_age = annual_ANC_test_acceptHBVtest(agegroups_5yr);
+            %% Percentage of people (by age and sex) getting ANC tested - men + women not going to ANC are zero.
+            ANC_testing = zeros(num_disease_states, num_age_steps, num_sexes, num_treat_blocks);
+            %% Testing over chronic stages:
+            ANC_testing(i_ImmTol, : ,i_female, i_undiagnosed) = ANC_testing_by_age;
+            ANC_testing(i_ImmReact,:,i_female,i_undiagnosed) = ANC_testing_by_age;
+            ANC_testing(i_AsymptCarr,:,i_female,i_undiagnosed) = ANC_testing_by_age;
+            ANC_testing(i_Chronic,:,i_female,i_undiagnosed) = ANC_testing_by_age;
+            ANC_testing(i_CompCirr,:,i_female,i_undiagnosed) = ANC_testing_by_age;
+            ANC_testing(i_DecompCirr,:,i_female,i_undiagnosed) = ANC_testing_by_age;
+            ANC_testing(i_HCC,:,i_female,i_undiagnosed) = ANC_testing_by_age;
+            %% Assume ANC testing also reaches those previously diagnosed but out of care:
+            ANC_testing(i_ImmTol, : ,i_female, i_outofcare) = ANC_testing_by_age;
+            ANC_testing(i_ImmReact,:,i_female,i_outofcare) = ANC_testing_by_age;
+            ANC_testing(i_AsymptCarr,:,i_female,i_outofcare) = ANC_testing_by_age;
+            ANC_testing(i_Chronic,:,i_female,i_outofcare) = ANC_testing_by_age;
+            ANC_testing(i_CompCirr,:,i_female,i_outofcare) = ANC_testing_by_age;
+            ANC_testing(i_DecompCirr,:,i_female,i_outofcare) = ANC_testing_by_age;
+            ANC_testing(i_HCC,:,i_female,i_outofcare) = ANC_testing_by_age;
+
+
+            %% Note we should use next_X rather than X here:
+            moving_to_diagnosed_by_ANC_testing_this_timestep = dt * ANC_testing .* next_X; 
+
+            if(WARN_NEGATIVE==1)
+                temp = next_X-moving_to_diagnosed_by_ANC_testing_this_timestep;
+                if(min(min(min(min(temp))))<NEGATIVE_TOL)
+                    fprintf("Warning: moving_to_diagnosed_by_ANC_testing_this_timestep is bigger than next_X at t=%6.4f. The biggest difference is=%6.4f \n",time,min(min(min(min(temp)))))
+                end
+            end
+
+
+            %% This line caps the number of people moving at this timestep in a given compartment to be at most next_X in that compartment.
+            moving_to_diagnosed_by_ANC_testing_this_timestep(moving_to_diagnosed_by_ANC_testing_this_timestep>(MAX_COVERAGE_ANCtesting*next_X)) = ... 
+                MAX_COVERAGE_ANCtesting * next_X(moving_to_diagnosed_by_ANC_testing_this_timestep>(MAX_COVERAGE_ANCtesting*next_X));
+
+            if(RUN_CHECKS==1)
+                assert(all(all(all(all(moving_to_diagnosed_by_ANC_testing_this_timestep(:,:,i_female,:)>=0)))))
+                assert(all(all(all(all(moving_to_diagnosed_by_ANC_testing_this_timestep(:,:,i_male,:)==0)))))
+            end
+
+
+            %% Now deal with functional cure and ANC screening:
+            if((strcmp(scenario_FunctCure,"BepiLike") && time>=funct_cure_params.T_Bepi_start) || ...
+                (strcmp(scenario_FunctCure,"FutureCure") && time>=funct_cure_params.T_future_functcure_start))
+
+                moving_to_functcure_pathway_by_ANC_testing_this_dt = zeros(size(X));
+                if(strcmp(scenario_FunctCure,"BepiLike"))
+                    %% For Bepi we need to take into account TDF eligibility and adherence:
+                    moving_to_functcure_pathway_by_ANC_testing_this_dt(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed) = ...
+                        funct_cure_params.p_Bepi * prop_adhere_treatment * (1-ANCtesting_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_ANC_testing_this_timestep(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed);
+                    moving_to_functcure_pathway_by_ANC_testing_this_dt(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed) = ...
+                        funct_cure_params.p_Bepi * prop_adhere_treatment * (1-ANCtesting_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_ANC_testing_this_timestep(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed);
+                else
+                    %% Unlike the Bepi-like functional cure, we don't need adherence (note also the missing "prop_adhere_treatment" in moving_to_functcure_pathway_by_birthcohort_testing_this_dt).
+                    moving_to_functcure_pathway_by_ANC_testing_this_dt(i_future_funct_cure_eligible,:,:,i_undiagnosed) = ...
+                        funct_cure_params.p_futurefunctcure * (1-ANCtesting_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_ANC_testing_this_timestep(i_future_funct_cure_eligible,:,:,i_undiagnosed);
+                end
+                %% Remove people going to functional cure from the other newly diagnosed individuals as they go a separate pathway:
+                moving_to_diagnosed_by_ANC_testing_this_timestep = moving_to_diagnosed_by_ANC_testing_this_timestep...
+                    - moving_to_functcure_pathway_by_ANC_testing_this_dt;
+
+                if(RUN_CHECKS==1)
+                    assert(all(all(all(all(moving_to_functcure_pathway_by_ANC_testing_this_dt>=0)))))
+                    assert(all(all(all(all(moving_to_functcure_pathway_by_ANC_testing_this_dt<=next_X)))))
+                    assert(all(all(all(all(moving_to_diagnosed_by_ANC_testing_this_timestep>=0)))))
                 end
 
-                %% Now deal with functional cure and community screening:
-                if(scenario_FunctCure==I_CURE.Bepi)
-                    if(time>funct_cure_params.T_Bepi_start)
-                        %% For Bepi we need to take into account TDF eligibility:
-                        moving_to_functcure_pathway_by_community_screening_this_dt = zeros(size(X));
-                        moving_to_functcure_pathway_by_community_screening_this_dt(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed) = ...
-                            funct_cure_params.p_Bepi * prop_adhere_treatment * (1-communityscreening_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_community_screening_this_timestep(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed);
-                        moving_to_functcure_pathway_by_community_screening_this_dt(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed) = ...
-                            funct_cure_params.p_Bepi * prop_adhere_treatment * (1-communityscreening_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_community_screening_this_timestep(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed);
+                %% By convention, move all the functional cure pathway people into "appropriate management
+                next_X = next_X - moving_to_functcure_pathway_by_ANC_testing_this_dt;
+                next_X(i_funct_cure_path, :, :, i_appropriate_management) = ...
+                    next_X(i_funct_cure_path, :, :, i_appropriate_management) ...
+                    + sum(sum(moving_to_functcure_pathway_by_ANC_testing_this_dt,1),4);
+                n_funct_cure_pathway_ANC = sum(sum(sum(sum(moving_to_functcure_pathway_by_ANC_testing_this_dt,1),2),3),4);
+                if(time==floor(time) && time<2035)
+                    fprintf("ANC screening funct cure starters =%6.4f at t=%6.4f \n",n_funct_cure_pathway_ANC,time)
+                end
+            else
+                n_funct_cure_pathway_ANC = 0;
+            end
+            %% End of ANC screening functional cure block.
 
-                        %% Remove people going to functional cure as they go a separate pathway:
-                        moving_to_diagnosed_by_community_screening_this_timestep = moving_to_diagnosed_by_community_screening_this_timestep...
-                            - moving_to_functcure_pathway_by_community_screening_this_dt;
 
-                        if(RUN_CHECKS==1)
-                            assert(all(all(all(all(moving_to_functcure_pathway_by_community_screening_this_dt>=0)))))
-                            assert(all(all(all(all(moving_to_functcure_pathway_by_community_screening_this_dt<=next_X)))))
-                            assert(all(all(all(all(moving_to_diagnosed_by_community_screening_this_timestep>=0)))))
+            % if(time<2028)
+            %     fprintf("Eligible for ANC treatment: %6.4f at time %6.4f\n",sum(sum(sum(sum(moving_to_diagnosed_by_ANC_testing_this_timestep,1),2),3),4), time)
+            % end
+            %disp("Eligible for ANC treatment")
+            %disp(sum(sum(sum(sum(moving_to_diagnosed_by_ANC_testing_per_timestep,1),2),3),4))
+            %disp("At time")
+            %disp(time)
+            %fprintf("Eligible for ANC treatment %d at time %d",sum(sum(sum(sum(moving_to_diagnosed_by_ANC_testing_this_timestep,1),2),3),4),time)
+
+            %% Now move people who were diagnosed (or linked back into care) via ANC testing:
+            %% This is the number of people who are getting Dx/linked to care (regardless of whether they are undiagnosed or out of care):
+            sum_moving_to_diagnosed_by_ANC_testing_this_timestep = sum(moving_to_diagnosed_by_ANC_testing_this_timestep, 4);
+            next_X(:, :, :, [i_undiagnosed i_outofcare]) = next_X(:, :, :, [i_undiagnosed i_outofcare]) - moving_to_diagnosed_by_ANC_testing_this_timestep(:, :, :, [i_undiagnosed i_outofcare]);
+            next_X(:, :, :, i_appropriate_management) = next_X(:, :, :, i_appropriate_management) + prop_adhere_treatment*(1-ANCtesting_prop_Dx_outofcare)*sum_moving_to_diagnosed_by_ANC_testing_this_timestep;
+            next_X(:, :, :, i_incare_nonadherent) = next_X(:, :, :, i_incare_nonadherent) + (1-prop_adhere_treatment)*(1-ANCtesting_prop_Dx_outofcare)*sum_moving_to_diagnosed_by_ANC_testing_this_timestep;
+            %% We allow some people who are "re-diagnosed" (i.e. previously Dx but out-of-care) to be re-tested but end up out of care again.
+            %% Also some people previously undiagnosed end up out-of-care.
+            next_X(:, :, :, i_outofcare) = next_X(:, :, :, i_outofcare) + ANCtesting_prop_Dx_outofcare*sum_moving_to_diagnosed_by_ANC_testing_this_timestep;
+        end
+    end %% End of ANC screening
+    if(strcmp(this_scenario.CommunityScreen,"Yes") || strcmp(this_scenario.CommunityScreen,"Perfect"))
+    %%if (contains(scenario_AddScreenIntervention,"Community screening") || contains(scenario_AddScreenIntervention,"Perfect community screening"))
+
+        %% Load community screening parameters:
+        if(strcmp(this_scenario.CommunityScreen,"Yes"))
+            community_screening_coverage = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'DX_community_screening_coverage'),:).Value;
+        elseif(strcmp(this_scenario.CommunityScreen,"Perfect"))
+            community_screening_coverage = 1.0;
+        else
+            disp("***ERROR - Unknown screening scenario. Exiting")
+            return
+        end
+        community_screening_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Dx_T_community_screening'),:).StartValue;
+        community_screening_end = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Dx_T_community_screening'),:).EndValue;
+        community_screening_min_age = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Dx_community_screening_min_age'),:).Value;
+        community_screening_max_age = Global_intervention_params(strcmp(Global_intervention_params.Parameter,'Dx_community_screening_max_age'),:).Value;
+        i_screeningage_min = round(community_screening_min_age/dt); % Individuals born before 1992
+        i_screeningage_max = round(community_screening_max_age/dt); % All individuals born before 1992 (no upper age limit).
+        % Check I haven't accidentally made the min age>max age:
+        assert(i_screeningage_max>i_screeningage_min)
+        assert(i_screeningage_max<=num_age_steps)
+        
+        if (time>=community_screening_start && time<=community_screening_end)        
+            %% At the beginning work out how many people need to move each timestep:
+            if(time==community_screening_start)
+                duration_community_screening = community_screening_end-community_screening_start;
+                %% Check the duration of testing is OK:
+                assert(duration_community_screening>0 && community_screening_end<end_year_simul)
+                
+                %% Use this code if the target for community screening is % on treatment rather than % diagnosed.
+                % if(i_screeningage_min<i30y)
+                %     N_current_treatment_by_community_screening = squeeze(sum(sum(sum(sum(next_X(i_treatelig_under30, i_screeningage_min:(i30y-1), :, [i_appropriate_management i_incare_nonadherent]) ...
+                %         + next_X(i_treatelig_30plus, i30y:i_screeningage_max, :, [i_appropriate_management i_incare_nonadherent]))))));
+                %     N_treateligible_by_community_screening = squeeze(sum(sum(sum(sum(next_X(i_treatelig_under30, i_screeningage_min:(i30y-1), :, :) ...
+                %         + next_X(i_treatelig_30plus, i30y:i_screeningage_max, :, :))))));
+                % else
+                %     %% Only age30+ in cohort, so eligibility is the same for all:
+                %     N_current_treatment_by_community_screening = squeeze(sum(sum(sum(sum(next_X(i_treatelig_30plus, i_screeningage_min:i_screeningage_max, :, [i_appropriate_management i_incare_nonadherent]))))));
+                %     N_treateligible_by_community_screening = squeeze(sum(sum(sum(sum(next_X(i_treatelig_30plus, i_screeningage_min:i_screeningage_max, :, :))))));
+                % end
+
+                N_currentDx_in_community_screening = squeeze(sum(sum(sum(sum(next_X(i_sAgpos_chronic, i_screeningage_min:i_screeningage_max, :, [i_appropriate_management i_incare_nonadherent i_outofcare]))))));
+                N_sAgpos_in_community_screening = squeeze(sum(sum(sum(sum(next_X(i_sAgpos_chronic, i_screeningage_min:i_screeningage_max, :, :))))));
+                
+                assert(N_currentDx_in_community_screening>=0)
+                assert(N_sAgpos_in_community_screening>0)
+                assert(N_sAgpos_in_community_screening>=N_currentDx_in_community_screening)
+
+                %% This is the percentage point increase required (among those not currently diagnosed) to reach coverage target.
+                proportion_notcurrentlyDx_toDx = ((N_sAgpos_in_community_screening*community_screening_coverage) - N_currentDx_in_community_screening) / ...
+                    (N_sAgpos_in_community_screening - N_currentDx_in_community_screening);
+                %% No community screening if Dx too high - e.g. in China
+                if(proportion_notcurrentlyDx_toDx<0)
+                    %% CIASTO
+                    if(WARN_NEGATIVE==1)
+                        if(~strcmp(ISO,"CHN"))  %% Exclude countries with existing high Dx (China)
+                            fprintf("Warning - community screening proportion_notcurrentlyDx_toDx=%6.4f at t=%6.4f \n",proportion_notcurrentlyDx_toDx,time)
                         end
-
-                        next_X = next_X - moving_to_functcure_pathway_by_community_screening_this_dt;
-                        %% By convention, move all the functional cure pathway people into "appropriate management
-                        next_X(i_funct_cure_path, :, :, i_appropriate_management) = ...
-                            next_X(i_funct_cure_path, :, :, i_appropriate_management) ...
-                            + sum(sum(moving_to_functcure_pathway_by_community_screening_this_dt,1),4);
-                        n_funct_cure_pathway_commscreen = sum(sum(sum(sum(moving_to_functcure_pathway_by_community_screening_this_dt,1),2),3),4);
-                    else
-                        n_funct_cure_pathway_commscreen = 0;
                     end
-                elseif(scenario_FunctCure==I_CURE.future_funct_cure)
-                    if(time>funct_cure_params.T_future_functcure_start)
-                        moving_to_functcure_pathway_by_community_screening_this_dt = zeros(size(X));
-                        %% Unlike the Bepi-like functional cure, we don't need adherence.
-                        moving_to_functcure_pathway_by_community_screening_this_dt(i_future_funct_cure_eligible,:,:,i_undiagnosed) = ...
-                            funct_cure_params.p_futurefunctcure * (1-communityscreening_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_community_screening_this_timestep(i_future_funct_cure_eligible,:,:,i_undiagnosed);
+                    proportion_notcurrentlyDx_toDx = 0;
+                end
+                
+                %% Note that "diagnosis" here means either diagnosing undiagnosed, or finding those out of care and potentially supporting them into care (the cascade is leaky so they may still not reenter care).
+                %% Note we should use next_X rather than X here:
+                moving_to_diagnosed_by_community_screening_per_timestep(i_sAgpos_chronic, i_screeningage_min:i_screeningage_max, :, [i_undiagnosed i_outofcare]) ...
+                    = dt * proportion_notcurrentlyDx_toDx * next_X(i_sAgpos_chronic, i_screeningage_min:i_screeningage_max, :, [i_undiagnosed i_outofcare])/duration_community_screening;
 
-                        %% Remove people going to functional cure as they go a separate pathway:
-                        moving_to_diagnosed_by_community_screening_this_timestep = moving_to_diagnosed_by_community_screening_this_timestep...
-                            - moving_to_functcure_pathway_by_community_screening_this_dt;
-                        next_X(i_funct_cure_path, :, :, i_appropriate_management) = next_X(i_funct_cure_path, :, :, i_appropriate_management) ...
-                            + sum(sum(moving_to_functcure_pathway_by_community_screening_this_dt,1),4);
-                        n_funct_cure_pathway_commscreen = sum(sum(sum(sum(moving_to_functcure_pathway_by_community_screening_this_dt,1),2),3),4);
-                    else
-                        n_funct_cure_pathway_commscreen = 0;
+                if(RUN_CHECKS==1)
+                    assert(all(all(all(all(moving_to_diagnosed_by_community_screening_per_timestep>=0)))))
+                end
+                %disp("Community screening eligibles")
+                %disp(squeeze(sum(sum(sum(sum(moving_to_diagnosed_by_community_screening_per_timestep,1),2),3),4)))
+                %disp("At time")
+                %disp(time)
+            end
+            
+            assert(time<=community_screening_end);
+            %% This is the adjustment factor for the age index to account for the time that has passed since the birth cohort started.
+            i_community_screening = round((time-community_screening_start)/dt);
+            i_max = min((i_screeningage_max+i_community_screening),num_age_steps);
+            %% For interventions with no maximum, this ensures we don't exceed the highest index:
+            i_trunc = max((i_screeningage_max+i_community_screening-i_max),0);
+            
+            %% Copy the number of people who need to be screened this timestep (taking into account the fact that they have aged):
+            moving_to_diagnosed_by_community_screening_this_timestep = zeros(size(X));
+            moving_to_diagnosed_by_community_screening_this_timestep(:, (i_screeningage_min+i_community_screening):i_max, :, :) ...
+                = moving_to_diagnosed_by_community_screening_per_timestep(:, i_screeningage_min:(i_screeningage_max-i_trunc), :, :);
+
+
+            %% Set the earlier age group elements to zero if needed:
+            if(i_community_screening>0)
+                moving_to_diagnosed_by_community_screening_this_timestep(:, i_screeningage_min:(i_screeningage_min+i_community_screening-1), :, :) ...
+                    = zeros(num_disease_states, i_community_screening, num_sexes, num_treat_blocks);
+            end
+
+            %% Ensure we never go below 0:
+            if(WARN_NEGATIVE==1)
+                temp = next_X-moving_to_diagnosed_by_community_screening_this_timestep;
+                if(min(min(min(min(temp))))<NEGATIVE_TOL)
+                    fprintf("Warning: moving_to_diagnosed_by_community_screening_this_timestep is bigger than next_X at t=%6.4f. The biggest difference is=%6.4f \n",time,min(min(min(min(temp)))))
+                end
+            end
+            %% For any elements of moving_to_diagnosed_by_community_screening_this_timestep which are > than the corresponding element in next_X, set that to be the value in next_X:
+            moving_to_diagnosed_by_community_screening_this_timestep(moving_to_diagnosed_by_community_screening_this_timestep>next_X) ...
+                = next_X(moving_to_diagnosed_by_community_screening_this_timestep>next_X);
+            
+            if(RUN_CHECKS==1)
+                assert(all(all(all(all(moving_to_diagnosed_by_community_screening_this_timestep>=0)))))
+            end
+
+            %% Now deal with functional cure and community screening:
+            if(strcmp(scenario_FunctCure,"BepiLike"))
+                if(time>funct_cure_params.T_Bepi_start)
+                    %% For Bepi we need to take into account TDF eligibility:
+                    moving_to_functcure_pathway_by_community_screening_this_dt = zeros(size(X));
+                    moving_to_functcure_pathway_by_community_screening_this_dt(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed) = ...
+                        funct_cure_params.p_Bepi * prop_adhere_treatment * (1-communityscreening_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_community_screening_this_timestep(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed);
+                    moving_to_functcure_pathway_by_community_screening_this_dt(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed) = ...
+                        funct_cure_params.p_Bepi * prop_adhere_treatment * (1-communityscreening_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_community_screening_this_timestep(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed);
+
+                    %% Remove people going to functional cure as they go a separate pathway:
+                    moving_to_diagnosed_by_community_screening_this_timestep = moving_to_diagnosed_by_community_screening_this_timestep...
+                        - moving_to_functcure_pathway_by_community_screening_this_dt;
+
+                    if(RUN_CHECKS==1)
+                        assert(all(all(all(all(moving_to_functcure_pathway_by_community_screening_this_dt>=0)))))
+                        assert(all(all(all(all(moving_to_functcure_pathway_by_community_screening_this_dt<=next_X)))))
+                        assert(all(all(all(all(moving_to_diagnosed_by_community_screening_this_timestep>=0)))))
                     end
+
+                    next_X = next_X - moving_to_functcure_pathway_by_community_screening_this_dt;
+                    %% By convention, move all the functional cure pathway people into "appropriate management
+                    next_X(i_funct_cure_path, :, :, i_appropriate_management) = ...
+                        next_X(i_funct_cure_path, :, :, i_appropriate_management) ...
+                        + sum(sum(moving_to_functcure_pathway_by_community_screening_this_dt,1),4);
+                    n_funct_cure_pathway_commscreen = sum(sum(sum(sum(moving_to_functcure_pathway_by_community_screening_this_dt,1),2),3),4);
                 else
                     n_funct_cure_pathway_commscreen = 0;
                 end
-                %% End of functional cure block.
+            elseif(strcmp(scenario_FunctCure,"FutureCure"))
+                if(time>funct_cure_params.T_future_functcure_start)
+                    moving_to_functcure_pathway_by_community_screening_this_dt = zeros(size(X));
+                    %% Unlike the Bepi-like functional cure, we don't need adherence.
+                    moving_to_functcure_pathway_by_community_screening_this_dt(i_future_funct_cure_eligible,:,:,i_undiagnosed) = ...
+                        funct_cure_params.p_futurefunctcure * (1-communityscreening_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_community_screening_this_timestep(i_future_funct_cure_eligible,:,:,i_undiagnosed);
 
-                
-                %% Now move people who were diagnosed (or linked back into care) via community screening:
-                %% This is the number of people who are getting Dx/linked to care (regardless of whether they are undiagnosed or out of care):
-                moving_to_diagnosed_by_community_screening_this_timestep(moving_to_diagnosed_by_community_screening_this_timestep<0) = 0;
-                moving_to_Dx_by_community_screening_this_dt_by_agesexnathist = sum(moving_to_diagnosed_by_community_screening_this_timestep, 4);
-                next_X(:, :, :, [i_undiagnosed i_outofcare]) = next_X(:, :, :, [i_undiagnosed i_outofcare]) - moving_to_diagnosed_by_community_screening_this_timestep(:, :, :, [i_undiagnosed i_outofcare]);
-                next_X(:, :, :, i_appropriate_management) = next_X(:, :, :, i_appropriate_management) + prop_adhere_treatment*(1-communityscreening_prop_Dx_outofcare)*moving_to_Dx_by_community_screening_this_dt_by_agesexnathist;
-                next_X(:, :, :, i_incare_nonadherent) = next_X(:, :, :, i_incare_nonadherent) + (1-prop_adhere_treatment)*(1-communityscreening_prop_Dx_outofcare)*moving_to_Dx_by_community_screening_this_dt_by_agesexnathist;
-                next_X(:, :, :, i_outofcare) = next_X(:, :, :, i_outofcare) + communityscreening_prop_Dx_outofcare*moving_to_Dx_by_community_screening_this_dt_by_agesexnathist;
-
-                %%otherwise
-                %%    disp("***ERROR: Unknown value for scenario_AddScreenIntervention. Exiting")
-                %%    return
-
-            end 
-        end %% End of community screening
-
-        if (contains(scenario_AddScreenIntervention,"Integrated services"))            
-            integrated_services_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Dx_integratedservice_T_start'),:).StartValue;
-            if(time>=integrated_services_start)
-                %% Load integrated servcies parameters:
-                
-                %% Annual proportion of the population who access the other service:
-                integrated_services_coverage = Intervention_data_thiscountry.Integrated_service_coverage;
-                service_to_integrate_to = Intervention_data_thiscountry.Integrated_service_type;
-                integrated_services_endscaleup = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Dx_integratedservice_T_start'),:).EndValue;
-                if(strcmp(service_to_integrate_to,"Hypertension"))
-                    integrated_services_min_age = 30;
-                    integrated_services_max_age = 79;
-                elseif(strcmp(service_to_integrate_to,"HIV"))
-                    integrated_services_min_age = 15;
-                    integrated_services_max_age = 99;
-                elseif(strcmp(service_to_integrate_to,"Diabetes"))
-                    integrated_services_min_age = 30;
-                    integrated_services_max_age = 99;
+                    %% Remove people going to functional cure as they go a separate pathway:
+                    moving_to_diagnosed_by_community_screening_this_timestep = moving_to_diagnosed_by_community_screening_this_timestep...
+                        - moving_to_functcure_pathway_by_community_screening_this_dt;
+                    next_X(i_funct_cure_path, :, :, i_appropriate_management) = next_X(i_funct_cure_path, :, :, i_appropriate_management) ...
+                        + sum(sum(moving_to_functcure_pathway_by_community_screening_this_dt,1),4);
+                    n_funct_cure_pathway_commscreen = sum(sum(sum(sum(moving_to_functcure_pathway_by_community_screening_this_dt,1),2),3),4);
                 else
-                    fprintf("***ERROR: Unknown integrated service at t=%6.4f \n",time)
+                    n_funct_cure_pathway_commscreen = 0;
                 end
+            else
+                n_funct_cure_pathway_commscreen = 0;
+            end
+            %% End of functional cure block.
 
-                if(time<integrated_services_endscaleup)
-                    %% Need to work out how many people Dx, then split by care type.
-                    Integrated_service_testing_perdt = dt * integrated_services_coverage / (integrated_services_endscaleup - integrated_services_start);
+            
+            %% Now move people who were diagnosed (or linked back into care) via community screening:
+            %% This is the number of people who are getting Dx/linked to care (regardless of whether they are undiagnosed or out of care):
+            moving_to_diagnosed_by_community_screening_this_timestep(moving_to_diagnosed_by_community_screening_this_timestep<0) = 0;
+            moving_to_Dx_by_community_screening_this_dt_by_agesexnathist = sum(moving_to_diagnosed_by_community_screening_this_timestep, 4);
+            next_X(:, :, :, [i_undiagnosed i_outofcare]) = next_X(:, :, :, [i_undiagnosed i_outofcare]) - moving_to_diagnosed_by_community_screening_this_timestep(:, :, :, [i_undiagnosed i_outofcare]);
+            next_X(:, :, :, i_appropriate_management) = next_X(:, :, :, i_appropriate_management) + prop_adhere_treatment*(1-communityscreening_prop_Dx_outofcare)*moving_to_Dx_by_community_screening_this_dt_by_agesexnathist;
+            next_X(:, :, :, i_incare_nonadherent) = next_X(:, :, :, i_incare_nonadherent) + (1-prop_adhere_treatment)*(1-communityscreening_prop_Dx_outofcare)*moving_to_Dx_by_community_screening_this_dt_by_agesexnathist;
+            next_X(:, :, :, i_outofcare) = next_X(:, :, :, i_outofcare) + communityscreening_prop_Dx_outofcare*moving_to_Dx_by_community_screening_this_dt_by_agesexnathist;
+
+            %%otherwise
+            %%    disp("***ERROR: Unknown value for this_scenario.CommunityScreen. Exiting")
+            %%    return
+
+        end 
+    end %% End of community screening
+
+    %% For any scenario with integrated services:
+    if(~strcmp(this_scenario.IntegratedServices,"No"))
+        integrated_services_start = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Dx_integratedservice_T_start'),:).StartValue;
+        if(time>=integrated_services_start)
+            %% Load integrated servcies parameters:
+            
+            %% Annual proportion of the population who access the other service:
+            integrated_services_coverage = Intervention_data_thiscountry.Integrated_service_coverage;
+            service_to_integrate_to = Intervention_data_thiscountry.Integrated_service_type;
+            integrated_services_endscaleup = Global_intervention_time_params(strcmp(Global_intervention_time_params.Parameter,'Dx_integratedservice_T_start'),:).EndValue;
+            if(strcmp(service_to_integrate_to,"Hypertension"))
+                integrated_services_min_age = 30;
+                integrated_services_max_age = 79;
+            elseif(strcmp(service_to_integrate_to,"HIV"))
+                integrated_services_min_age = 15;
+                integrated_services_max_age = 99;
+            elseif(strcmp(service_to_integrate_to,"Diabetes"))
+                integrated_services_min_age = 30;
+                integrated_services_max_age = 99;
+            else
+                fprintf("***ERROR: Unknown integrated service at t=%6.4f \n",time)
+            end
+
+            if(time<integrated_services_endscaleup)
+                %% Need to work out how many people Dx, then split by care type.
+                Integrated_service_testing_perdt = dt * integrated_services_coverage / (integrated_services_endscaleup - integrated_services_start);
+            else
+                %% After scale-up the only *new* people accessing integrated services are people who are newly accessing services for the other condition (e.g. people newly diagnosed with hypertension who start going to a hypertension clinic).
+                %% We make a simple assumption that the prevalence of attending services for the other condition is constant (and ignore pop growth) so roughly speaking the incidence of people newly accessing services is 1/(age range)
+                %% Then multiply by dt to convert from annual to timestep.
+                Integrated_service_testing_perdt = dt * integrated_services_coverage / (integrated_services_max_age - integrated_services_min_age);
+            end
+            
+            moving_to_diagnosed_by_integrated_service_testing_this_dt = zeros(size(X));
+            %% Testing over chronic stages:
+            moving_to_diagnosed_by_integrated_service_testing_this_dt(i_sAgpos_chronic, integrated_services_min_age:integrated_services_max_age, :, [i_undiagnosed i_outofcare]) ...
+                    =  Integrated_service_testing_perdt * next_X(i_sAgpos_chronic, integrated_services_min_age:integrated_services_max_age, :, [i_undiagnosed i_outofcare]);
+            if(WARN_NEGATIVE==1)
+                temp = next_X-moving_to_diagnosed_by_integrated_service_testing_this_dt;
+                if(min(min(min(min(temp))))<NEGATIVE_TOL)
+                    fprintf("Warning: moving_to_diagnosed_by_integrated_service_testing_this_dt is bigger than next_X at t=%6.4f. The biggest difference is=%6.4f \n",time,min(min(min(min(temp)))))
+                end
+            end
+
+
+            %% This line caps the number of people moving at this timestep in a given compartment to be at most next_X in that compartment.
+            moving_to_diagnosed_by_integrated_service_testing_this_dt(moving_to_diagnosed_by_integrated_service_testing_this_dt>next_X) = ... 
+                next_X(moving_to_diagnosed_by_integrated_service_testing_this_dt>next_X);
+
+            if(RUN_CHECKS==1)
+                assert(all(all(all(all(moving_to_diagnosed_by_integrated_service_testing_this_dt(:,:,:,:)>=0)))))
+            end
+
+            %% Now deal with functional cure and integrated service testing:
+            if((strcmp(scenario_FunctCure,"BepiLike") && time>=funct_cure_params.T_Bepi_start) || ...
+                (strcmp(scenario_FunctCure,"FutureCure") && time>=funct_cure_params.T_future_functcure_start))
+
+                moving_to_functcure_pathway_by_integrated_services_this_dt = zeros(size(X));
+                if(strcmp(scenario_FunctCure,"BepiLike"))
+                    %% For Bepi we need to take into account TDF eligibility and adherence:
+                    moving_to_functcure_pathway_by_integrated_services_this_dt(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed) = ...
+                        funct_cure_params.p_Bepi * prop_adhere_treatment * (1-IntegratedServices_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_integrated_service_testing_this_dt(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed);
+                    moving_to_functcure_pathway_by_integrated_services_this_dt(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed) = ...
+                        funct_cure_params.p_Bepi * prop_adhere_treatment * (1-IntegratedServices_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_integrated_service_testing_this_dt(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed);
                 else
-                    %% After scale-up the only *new* people accessing integrated services are people who are newly accessing services for the other condition (e.g. people newly diagnosed with hypertension who start going to a hypertension clinic).
-                    %% We make a simple assumption that the prevalence of attending services for the other condition is constant (and ignore pop growth) so roughly speaking the incidence of people newly accessing services is 1/(age range)
-                    %% Then multiply by dt to convert from annual to timestep.
-                    Integrated_service_testing_perdt = dt * integrated_services_coverage / (integrated_services_max_age - integrated_services_min_age);
+                    %% Unlike the Bepi-like functional cure, we don't need adherence (note also the missing "prop_adhere_treatment" in moving_to_functcure_pathway_by_birthcohort_testing_this_dt).
+                    moving_to_functcure_pathway_by_integrated_services_this_dt(i_future_funct_cure_eligible,:,:,i_undiagnosed) = ...
+                        funct_cure_params.p_futurefunctcure * (1-IntegratedServices_prop_Dx_outofcare) * ...
+                        moving_to_diagnosed_by_integrated_service_testing_this_dt(i_future_funct_cure_eligible,:,:,i_undiagnosed);
                 end
-                
-                moving_to_diagnosed_by_integrated_service_testing_this_dt = zeros(size(X));
-                %% Testing over chronic stages:
-                moving_to_diagnosed_by_integrated_service_testing_this_dt(i_sAgpos_chronic, integrated_services_min_age:integrated_services_max_age, :, [i_undiagnosed i_outofcare]) ...
-                        =  Integrated_service_testing_perdt * next_X(i_sAgpos_chronic, integrated_services_min_age:integrated_services_max_age, :, [i_undiagnosed i_outofcare]);
-                if(WARN_NEGATIVE==1)
-                    temp = next_X-moving_to_diagnosed_by_integrated_service_testing_this_dt;
-                    if(min(min(min(min(temp))))<NEGATIVE_TOL)
-                        fprintf("Warning: moving_to_diagnosed_by_integrated_service_testing_this_dt is bigger than next_X at t=%6.4f. The biggest difference is=%6.4f \n",time,min(min(min(min(temp)))))
-                    end
-                end
-
-
-                %% This line caps the number of people moving at this timestep in a given compartment to be at most next_X in that compartment.
-                moving_to_diagnosed_by_integrated_service_testing_this_dt(moving_to_diagnosed_by_integrated_service_testing_this_dt>next_X) = ... 
-                    next_X(moving_to_diagnosed_by_integrated_service_testing_this_dt>next_X);
+                %% Remove people going to functional cure from the other newly diagnosed individuals as they go a separate pathway:
+                moving_to_diagnosed_by_integrated_service_testing_this_dt = moving_to_diagnosed_by_integrated_service_testing_this_dt ...
+                    - moving_to_functcure_pathway_by_integrated_services_this_dt;
 
                 if(RUN_CHECKS==1)
-                    assert(all(all(all(all(moving_to_diagnosed_by_integrated_service_testing_this_dt(:,:,:,:)>=0)))))
+                    assert(all(all(all(all(moving_to_functcure_pathway_by_integrated_services_this_dt>=0)))))
+                    assert(all(all(all(all(moving_to_functcure_pathway_by_integrated_services_this_dt<=next_X)))))
+                    assert(all(all(all(all(moving_to_diagnosed_by_integrated_service_testing_this_dt>=0)))))
                 end
 
-                %% Now deal with functional cure and integrated service testing:
-                if((scenario_FunctCure==I_CURE.Bepi && time>=funct_cure_params.T_Bepi_start) || ...
-                    (scenario_FunctCure==I_CURE.future_funct_cure && time>=funct_cure_params.T_future_functcure_start))
+                %% By convention, move all the functional cure pathway people into "appropriate management
+                next_X = next_X - moving_to_functcure_pathway_by_integrated_services_this_dt;
+                next_X(i_funct_cure_path, :, :, i_appropriate_management) = ...
+                    next_X(i_funct_cure_path, :, :, i_appropriate_management) ...
+                    + sum(sum(moving_to_functcure_pathway_by_integrated_services_this_dt,1),4);
+                n_funct_cure_pathway_integratedtest = sum(sum(sum(sum(moving_to_functcure_pathway_by_integrated_services_this_dt,1),2),3),4);
+                if(time==floor(time) && time<2035)
+                    fprintf("Integrated test funct cure starters =%6.4f at t=%6.4f \n",n_funct_cure_pathway_integratedtest,time)
+                end
+            else
+                n_funct_cure_pathway_integratedtest = 0;
+            end  %% End of integrated services functional cure block.
 
-                    moving_to_functcure_pathway_by_integrated_services_this_dt = zeros(size(X));
-                    if(scenario_FunctCure==I_CURE.Bepi)
-                        %% For Bepi we need to take into account TDF eligibility and adherence:
-                        moving_to_functcure_pathway_by_integrated_services_this_dt(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed) = ...
-                            funct_cure_params.p_Bepi * prop_adhere_treatment * (1-IntegratedServices_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_integrated_service_testing_this_dt(i_bepi_eligible_at_Dx_under30, 1:(i30y-1), :, i_undiagnosed);
-                        moving_to_functcure_pathway_by_integrated_services_this_dt(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed) = ...
-                            funct_cure_params.p_Bepi * prop_adhere_treatment * (1-IntegratedServices_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_integrated_service_testing_this_dt(i_bepi_eligible_at_Dx_30plus, i30y:num_age_steps, :, i_undiagnosed);
-                    else
-                        %% Unlike the Bepi-like functional cure, we don't need adherence (note also the missing "prop_adhere_treatment" in moving_to_functcure_pathway_by_birthcohort_testing_this_dt).
-                        moving_to_functcure_pathway_by_integrated_services_this_dt(i_future_funct_cure_eligible,:,:,i_undiagnosed) = ...
-                            funct_cure_params.p_futurefunctcure * (1-IntegratedServices_prop_Dx_outofcare) * ...
-                            moving_to_diagnosed_by_integrated_service_testing_this_dt(i_future_funct_cure_eligible,:,:,i_undiagnosed);
-                    end
-                    %% Remove people going to functional cure from the other newly diagnosed individuals as they go a separate pathway:
-                    moving_to_diagnosed_by_integrated_service_testing_this_dt = moving_to_diagnosed_by_integrated_service_testing_this_dt ...
-                        - moving_to_functcure_pathway_by_integrated_services_this_dt;
+            % if(time<=CURRENT_TIME)
+            %     temp_n_everDx = sum(sum(sum(sum(next_X(i_sAgpos_chronic, :, :, [i_appropriate_management i_incare_nonadherent i_outofcare]),1),2),3),4);
+            %     temp_n_incare = sum(sum(sum(sum(next_X(i_sAgpos_chronic, :, :, [i_appropriate_management i_incare_nonadherent]),1),2),3),4);
+            %     prop_remain_in_care_integrated_services = temp_n_incare/temp_n_everDx;
+            % else
+            %     prop_remain_in_care_integrated_services = PROPORTION_REMAIN_IN_CARE_2026;
+            % end
 
-                    if(RUN_CHECKS==1)
-                        assert(all(all(all(all(moving_to_functcure_pathway_by_integrated_services_this_dt>=0)))))
-                        assert(all(all(all(all(moving_to_functcure_pathway_by_integrated_services_this_dt<=next_X)))))
-                        assert(all(all(all(all(moving_to_diagnosed_by_integrated_service_testing_this_dt>=0)))))
-                    end
+            sum_moving_to_diagnosed_by_integratedservice_this_timestep = sum(moving_to_diagnosed_by_integrated_service_testing_this_dt, 4);
+            next_X(:, :, :, [i_undiagnosed i_outofcare]) = next_X(:, :, :, [i_undiagnosed i_outofcare]) - moving_to_diagnosed_by_integrated_service_testing_this_dt(:, :, :, [i_undiagnosed i_outofcare]);
+            next_X(:, :, :, i_appropriate_management) = next_X(:, :, :, i_appropriate_management) + prop_adhere_treatment*(1-IntegratedServices_prop_Dx_outofcare)*sum_moving_to_diagnosed_by_integratedservice_this_timestep;
+            next_X(:, :, :, i_incare_nonadherent) = next_X(:, :, :, i_incare_nonadherent) + (1-prop_adhere_treatment)*(1-IntegratedServices_prop_Dx_outofcare)*sum_moving_to_diagnosed_by_integratedservice_this_timestep;
 
-                    %% By convention, move all the functional cure pathway people into "appropriate management
-                    next_X = next_X - moving_to_functcure_pathway_by_integrated_services_this_dt;
-                    next_X(i_funct_cure_path, :, :, i_appropriate_management) = ...
-                        next_X(i_funct_cure_path, :, :, i_appropriate_management) ...
-                        + sum(sum(moving_to_functcure_pathway_by_integrated_services_this_dt,1),4);
-                    n_funct_cure_pathway_integratedtest = sum(sum(sum(sum(moving_to_functcure_pathway_by_integrated_services_this_dt,1),2),3),4);
-                    if(time==floor(time) && time<2035)
-                        fprintf("Integrated test funct cure starters =%6.4f at t=%6.4f \n",n_funct_cure_pathway_integratedtest,time)
-                    end
-                else
-                    n_funct_cure_pathway_integratedtest = 0;
-                end  %% End of integrated services functional cure block.
+        end 
 
-                % if(time<=CURRENT_TIME)
-                %     temp_n_everDx = sum(sum(sum(sum(next_X(i_sAgpos_chronic, :, :, [i_appropriate_management i_incare_nonadherent i_outofcare]),1),2),3),4);
-                %     temp_n_incare = sum(sum(sum(sum(next_X(i_sAgpos_chronic, :, :, [i_appropriate_management i_incare_nonadherent]),1),2),3),4);
-                %     prop_remain_in_care_integrated_services = temp_n_incare/temp_n_everDx;
-                % else
-                %     prop_remain_in_care_integrated_services = PROPORTION_REMAIN_IN_CARE_2026;
-                % end
+    end %% End of integrated services
 
-                sum_moving_to_diagnosed_by_integratedservice_this_timestep = sum(moving_to_diagnosed_by_integrated_service_testing_this_dt, 4);
-                next_X(:, :, :, [i_undiagnosed i_outofcare]) = next_X(:, :, :, [i_undiagnosed i_outofcare]) - moving_to_diagnosed_by_integrated_service_testing_this_dt(:, :, :, [i_undiagnosed i_outofcare]);
-                next_X(:, :, :, i_appropriate_management) = next_X(:, :, :, i_appropriate_management) + prop_adhere_treatment*(1-IntegratedServices_prop_Dx_outofcare)*sum_moving_to_diagnosed_by_integratedservice_this_timestep;
-                next_X(:, :, :, i_incare_nonadherent) = next_X(:, :, :, i_incare_nonadherent) + (1-prop_adhere_treatment)*(1-IntegratedServices_prop_Dx_outofcare)*sum_moving_to_diagnosed_by_integratedservice_this_timestep;
-
-            end 
-
-        end %% End of integrated services
-    end   %% End of scenario_AddScreenIntervention!="No screening
-    
     assert(all(all(all(all(next_X>=0)))))
 
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     %% DIAGNOSIS/TREATMENT:
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    if (time >= treat_start_year && scenario_Treatment>0)
+    %% if (time >= treat_start_year && scenario_Treatment>0)
+    if (time>=treat_start_year)
         % 2016 must be the first year with nonzero treatment  
         % therefore start treating from (2016-dt) onwards since prevalence is recorded at the top of the loop        
         %%if ~initiated_treatment
@@ -2096,7 +2168,10 @@ for time = TimeSteps
                     increment_Dx_coverage_this_dt = dt * treatment_rate_params.annual_increase_Dx_future;
                 else
                     if(WARN_NEGATIVE==1)
-                        fprintf("Warning - diagnosis coverage = %6.4f above ceiling at t=%6.4f \n",Dx_coverage_now,time)
+                        if(ALREADY_WARNED_DxCov_above_ceiling==0)
+                            fprintf("***Warning - diagnosis coverage = %6.4f above ceiling at t=%6.4f \n",Dx_coverage_now,time)
+                        end
+                        ALREADY_WARNED_DxCov_above_ceiling=1;
                     end
                     increment_Dx_coverage_this_dt = 0;
                 end
@@ -2150,9 +2225,9 @@ for time = TimeSteps
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% Now look at the number of people who will start treatment this timestep. This depends on the treatment eligibility scenario (and time):
             %% First current treatment eligibility scenario:
-            if(strcmp(scenario_treat_elig,"Current treatment") || ...
-                (strcmp(scenario_treat_elig,"PoC treatment") && (time<treatment_rate_params.t_treatment_PoC_start)) || ...
-                (strcmp(scenario_treat_elig,"Universal treatment") && (time<treatment_rate_params.t_treatment_universal_start)))
+            if(strcmp(scenario_TxEligibility,"Current") || ...
+                (strcmp(scenario_TxEligibility,"PoC") && (time<treatment_rate_params.t_treatment_PoC_start)) || ...
+                (strcmp(scenario_TxEligibility,"Universal") && (time<treatment_rate_params.t_treatment_universal_start)))
                 %% In "Current treatment" we have a fixed rate of Tx initiation among those newly diagnosed (we deal with Tx initiates among those in care who become eligible separately):
                 if (time<=treatment_rate_params.t_default_Dx_Tx_scaleup_start)
                     increment_TxifDx_coverage_this_dt = dt * treatment_rate_params.annual_increase_TxifDx_past;
@@ -2174,7 +2249,6 @@ for time = TimeSteps
                 %%n_to_start_treatment_directly_thisdt = n_diagnosed*increment_TxifDx_coverage_this_dt - starting_treatment_as_eligible;
                 n_to_start_treatment_directly_thisdt = n_diagnosed*increment_TxifDx_coverage_this_dt;
                 %% SENSITIVITY/SPECIFICITY: n_to_start_treatment_directly_thisdt is the number of chronics to start Tx this timestep - if sens/spec<1 (ie PoC test), this includes some people who would be ineligble under gold standard testing
-    
                 assert(n_to_start_treatment_directly_thisdt>=0)
 
                 if(n_to_start_treatment_directly_thisdt>0)
@@ -2191,8 +2265,13 @@ for time = TimeSteps
                     end
                 else
                     %% This always occurs for SQ scenario (as the number starting treatment is set to zero), but print warning if it happens at other times:
-                    if(~scenario_Treatment==I_TREAT.SQ)
-                        fprintf("Warning: Nobody left to treat at t=%6.4f! \n", time)
+                    %%if(~scenario_Treatment==I_TREAT.SQ)
+                    if(~strcmp(scenario_TxType,"SQ") & increment_TxifDx_coverage_this_dt>0)
+                        if(ALREADY_WARNED_nobody_left_to_treat==0)
+                            fprintf("***Warning: Nobody left to treat at t=%6.4f! %6.4f %6.4f \n", time,increment_TxifDx_coverage_this_dt,n_diagnosed)
+                            ALREADY_WARNED_nobody_left_to_treat=1;
+                        end
+                        
                     end
                     p_test = 0;
                 end
@@ -2248,7 +2327,7 @@ for time = TimeSteps
                 %     prop_remain_in_care = 0;
                 % end
             %% PoC test is available - improved linkage to (immediate) treatment
-            elseif(strcmp(scenario_treat_elig,"PoC treatment") && (time>=treatment_rate_params.t_treatment_PoC_start))
+            elseif(strcmp(scenario_TxEligibility,"PoC") && (time>=treatment_rate_params.t_treatment_PoC_start))
 
                 %% This determines what % of n_move_to_diagnosed (after removing those going to treatment/functional cure pathway) remain in care if not eligible for treatment yet.
                 prop_remain_in_care = treatment_rate_params.Dx_remain_in_care_PoCeligibility;
@@ -2272,7 +2351,7 @@ for time = TimeSteps
 
 
             %% Universal treatment - immediate start (with some drop out of care possible):
-            elseif(strcmp(scenario_treat_elig,"Universal treatment") && (time>=treatment_rate_params.t_treatment_universal_start))
+            elseif(strcmp(scenario_TxEligibility,"Universal") && (time>=treatment_rate_params.t_treatment_universal_start))
                n_move_to_treatment(:, :, :, :) = 0; %% Set everything to zero
                 %% Note that i_treatelig_under30 and i_treatelig_30plus are updated in the Universal treatemnt scenario.
                 assert(isequal(i_treatelig_under30,i_treatelig_30plus))
@@ -2295,7 +2374,7 @@ for time = TimeSteps
             %% At this point we determine which of the people starting treatment now will be eligible for Bepi and will achieve functional cure.
             %% (so anyone who won't be eligible for Bepi - either becuase they aren't adherent, or because they are cirrhotic - cannot go this route. 20% of those eligible will achieve functional cure)
             %% Note that the treatment eligibility under30/30 plus is already dealt with when we make n_move_to_treatment so I can assume that all immune tolerant in n_move_to_treatment are eligble for treatment (and hence Bepi).
-            if(scenario_FunctCure==I_CURE.Bepi)
+            if(strcmp(scenario_FunctCure,"BepiLike"))
                 if(time>funct_cure_params.T_Bepi_start)
                     %% Number of people who will end up on functional cure pathway (either Bepi or a future functional cure):
                     n_enter_functional_cure_pathway = zeros(size(X));
@@ -2308,7 +2387,7 @@ for time = TimeSteps
                 else 
                     n_enter_functional_cure_pathway = zeros(size(n_move_to_treatment));
                 end
-            elseif(scenario_FunctCure==I_CURE.future_funct_cure)
+            elseif(strcmp(scenario_FunctCure,"FutureCure"))
                 if(time>funct_cure_params.T_future_functcure_start)
                     %% Number of people who will end up on functional cure pathway (either Bepi or a future functional cure):
                     n_enter_functional_cure_pathway = zeros(size(X));
@@ -2401,9 +2480,9 @@ for time = TimeSteps
             %% 
             
 
-            if(strcmp(scenario_treat_elig,"Current treatment") || ...
-                    (strcmp(scenario_treat_elig,"PoC treatment") && (time<treatment_rate_params.t_treatment_PoC_start)) || ...
-                    (strcmp(scenario_treat_elig,"Universal treatment") && (time<treatment_rate_params.t_treatment_universal_start)))
+            if(strcmp(scenario_TxEligibility,"Current") || ...
+                    (strcmp(scenario_TxEligibility,"PoC") && (time<treatment_rate_params.t_treatment_PoC_start)) || ...
+                    (strcmp(scenario_TxEligibility,"Universal") && (time<treatment_rate_params.t_treatment_universal_start)))
                 number_on_Tx_adherent_to_print = sum(sum(sum(sum(next_X(i_treatelig_under30, 1:(i30y-1), :, i_appropriate_management),1),2),3),4) ...
                     + sum(sum(sum(sum(next_X(i_treatelig_30plus, i30y:num_age_steps, :, i_appropriate_management),1),2),3),4)...
                     + sum(sum(sum(sum(next_X(i_funct_cure_path, :, :, i_appropriate_management),1),2),3),4);
@@ -2415,7 +2494,7 @@ for time = TimeSteps
                     + sum(sum(sum(sum(next_X(i_treatelig_under30, 1:(i30y-1), :, i_outofcare),1),2),3),4) ...
                     + sum(sum(sum(sum(next_X(i_treatelig_30plus, i30y:num_age_steps, :, i_outofcare),1),2),3),4);
 
-            elseif(strcmp(scenario_treat_elig,"PoC treatment") && (time>=treatment_rate_params.t_treatment_PoC_start))
+            elseif(strcmp(scenario_TxEligibility,"PoC") && (time>=treatment_rate_params.t_treatment_PoC_start))
                 number_on_Tx_adherent_to_print = treatment_rate_params.treat_elig_sensitivity * sum(sum(sum(sum(next_X(i_treatelig_under30, 1:(i30y-1), :, i_appropriate_management),1),2),3),4) ...
                     + treatment_rate_params.treat_elig_sensitivity * sum(sum(sum(sum(next_X(i_treatelig_30plus, i30y:num_age_steps, :, i_appropriate_management),1),2),3),4)...
                     + (1-treatment_rate_params.treat_elig_specificity) * sum(sum(sum(sum(next_X(i_potential_miseligibilityTx_under30, 1:(i30y-1), :, i_appropriate_management),1),2),3),4)...
@@ -2434,7 +2513,7 @@ for time = TimeSteps
                     + treatment_rate_params.treat_elig_sensitivity * sum(sum(sum(sum(next_X(i_treatelig_30plus, i30y:num_age_steps, :, i_outofcare),1),2),3),4)...
                     + (1-treatment_rate_params.treat_elig_specificity) * sum(sum(sum(sum(next_X(i_potential_miseligibilityTx_under30, 1:(i30y-1), :, i_outofcare),1),2),3),4)...
                     + (1-treatment_rate_params.treat_elig_specificity) * sum(sum(sum(sum(next_X(i_potential_miseligibilityTx_30plus, i30y:num_age_steps, :, i_outofcare),1),2),3),4);
-            elseif(strcmp(scenario_treat_elig,"Universal treatment") && (time>=treatment_rate_params.t_treatment_universal_start))
+            elseif(strcmp(scenario_TxEligibility,"Universal") && (time>=treatment_rate_params.t_treatment_universal_start))
                number_on_Tx_adherent_to_print = sum(sum(sum(sum(next_X(i_treatelig_universal, :, :, i_appropriate_management),1),2),3),4) ...
                     + sum(sum(sum(sum(next_X(i_funct_cure_path, :, :, i_appropriate_management),1),2),3),4);
                 number_on_Tx_nonadherent_to_print = sum(sum(sum(sum(next_X(i_treatelig_universal, :, :, i_incare_nonadherent),1),2),3),4);
@@ -3078,7 +3157,171 @@ if(store_results_as_text==1)
         writelines(output_header, fullfile(basedir,'outputs',"header.txt"))
     end
     i_1950 = find(Time >= 1950, 1);
-    filename_results_csv = strcat('results_',ISO,'_scenario',string(scenario_num),'_',sensitivity_analysis,'_run_', stochas_run_str, '.csv');
+    input_keyBD = char(this_scenario.BD);  % Force char type
+    if isKey(filetag_mappings.BD, input_keyBD)
+    %if isKey(filetag_mappings.BD, this_scenario.BD)
+        BD_filetag = filetag_mappings.BD(input_keyBD);
+    else
+        error('***ERROR: Unknown BD scenario "%s"', input_keyBD);
+    end
+
+    input_keyHepB3 = char(this_scenario.HepB3);  % Force char type
+    if isKey(filetag_mappings.HepB3, input_keyHepB3)
+        HepB3_filetag = filetag_mappings.HepB3(input_keyHepB3);
+    else
+        error('***ERROR: Unknown HepB3 scenario "%s"', input_keyHepB3);
+    end
+
+    input_keyPAP = char(this_scenario.PAP);  % Force char type
+    if isKey(filetag_mappings.PAP, input_keyPAP)
+        PAP_filetag = filetag_mappings.PAP(input_keyPAP);
+    else
+        error('***ERROR: Unknown PAP scenario "%s"', input_keyPAP);
+    end
+
+    input_keyANCscreen = char(this_scenario.ANCscreen);  % Force char type
+    if isKey(filetag_mappings.ANCscreen, input_keyANCscreen)
+        ANCscreen_filetag = filetag_mappings.ANCscreen(input_keyANCscreen);
+    else
+        error('***ERROR: Unknown ANCscreen scenario "%s"', input_keyANCscreen);
+    end
+
+    input_keyBirthCohortScreen = char(this_scenario.BirthCohortScreen);  % Force char type
+    if isKey(filetag_mappings.BirthCohortScreen, input_keyBirthCohortScreen)
+        BirthCohortScreen_filetag = filetag_mappings.BirthCohortScreen(input_keyBirthCohortScreen);
+    else
+        error('***ERROR: Unknown BirthCohortScreen scenario "%s"', input_keyBirthCohortScreen);
+    end
+
+    input_keyCommunityScreen = char(this_scenario.CommunityScreen);  % Force char type
+    if isKey(filetag_mappings.CommunityScreen, input_keyCommunityScreen)
+        CommunityScreen_filetag = filetag_mappings.CommunityScreen(input_keyCommunityScreen);
+    else
+        error('***ERROR: Unknown CommunityScreen scenario "%s"', input_keyCommunityScreen);
+    end
+
+    input_keyInFacilityOptOutScreen = char(this_scenario.InFacilityOptOutScreen);  % Force char type
+    if isKey(filetag_mappings.InFacilityOptOutScreen, input_keyInFacilityOptOutScreen)
+        InFacilityOptOutScreen_filetag = filetag_mappings.InFacilityOptOutScreen(input_keyInFacilityOptOutScreen);
+    else
+        error('***ERROR: Unknown InFacilityOptOutScreen scenario "%s"', input_keyInFacilityOptOutScreen);
+    end
+
+    input_keyDecentralisedServices = char(this_scenario.DecentralisedServices);  % Force char type
+    if isKey(filetag_mappings.DecentralisedServices, input_keyDecentralisedServices)
+        DecentralisedServices_filetag = filetag_mappings.DecentralisedServices(input_keyDecentralisedServices);
+    else
+        error('***ERROR: Unknown DecentralisedServices scenario "%s"', input_keyDecentralisedServices);
+    end
+
+    input_keyIntegratedServices = char(this_scenario.IntegratedServices);  % Force char type
+    if isKey(filetag_mappings.IntegratedServices, input_keyIntegratedServices)
+        IntegratedServices_filetag = filetag_mappings.IntegratedServices(input_keyIntegratedServices);
+    else
+        error('***ERROR: Unknown IntegratedServices scenario "%s"', input_keyIntegratedServices);
+    end
+
+    input_keyTxEligibility = char(this_scenario.TxEligibility);  % Force char type
+    if isKey(filetag_mappings.TxEligibility, input_keyTxEligibility)
+        TxEligibility_filetag = filetag_mappings.TxEligibility(input_keyTxEligibility);
+    else
+        error('***ERROR: Unknown TxEligibility scenario "%s"', input_keyTxEligibility);
+    end
+
+    input_keyTxType = char(this_scenario.TxType);  % Force char type
+    if isKey(filetag_mappings.TxType, input_keyTxType)
+        TxType_filetag = filetag_mappings.TxType(input_keyTxType);
+    else
+        error('***ERROR: Unknown TxType scenario "%s"', input_keyTxType);
+    end
+
+    input_keyFunctionalCure = char(this_scenario.FunctionalCure);  % Force char type
+    if isKey(filetag_mappings.FunctionalCure, input_keyFunctionalCure)
+        FunctionalCure_filetag = filetag_mappings.FunctionalCure(input_keyFunctionalCure);
+    else
+        error('***ERROR: Unknown FunctionalCure scenario "%s"', input_keyFunctionalCure);
+    end
+
+    % if(strcmp(this_scenario.BD,"ContImp"))
+        %     scenario_BD_tag = "BDCI_";
+        % elseif(strcmp(this_scenario.BD,"IFexpansion"))
+        %     scenario_BD_tag = "BDIF_";
+        % elseif(strcmp(this_scenario.BD,"OOFexpansion"))
+        %     scenario_BD_tag = "BDOF_";
+        % elseif(strcmp(this_scenario.BD,"IF_OOFexpansion"))
+        %     scenario_BD_tag = "BDIO_";
+        % elseif(strcmp(this_scenario.BD,"SQ"))
+        %     scenario_BD_tag = "BDSQ_";
+        % else
+        %     fprintf("***ERROR - unknown BD scenario %s when generating output csv filename \n",this_scenario.BD)
+        %     return
+        % end
+        % 
+        % if(strcmp(this_scenario.HepB3,"ContImp"))
+        %     scenario_HepB3_tag = "B3CI_";
+        % elseif(strcmp(this_scenario.HepB3,"WHOtarget"))
+        %     scenario_HepB3_tag = "B3WH_";
+        % elseif(strcmp(this_scenario.HepB3,"SQ"))
+        %     scenario_HepB3_tag = "B3SQ_";
+        % else
+        %     fprintf("***ERROR - unknown HepB3 scenario %s when generating output csv filename \n",this_scenario.HepB3)
+        %     return
+        % end
+
+
+        % % Check if the input exists in the map
+        % if isKey(PAP_file_tag, this_scenario.PAP)
+        %     tags.PAP = mappings.PAP_to_tag(this_scenario.PAP);
+        % 
+        %     scenario_PAP_tag = PAP_file_tag(this_scenario.PAP);
+        % else
+        %     fprintf("***ERROR - unknown PAP scenario %s when generating output csv filename\n", this_scenario.PAP);
+        %     return;
+        % end
+
+        % if(strcmp(this_scenario.PAP,"HVL_ContImp"))
+        %     scenario_PAP_tag = "PAPCoI_";
+        % elseif(strcmp(this_scenario.PAP,"HVL_targeted"))
+        %     scenario_PAP_tag = "PAPHVL_";
+        % elseif(strcmp(this_scenario.PAP,"PoC"))
+        %     scenario_PAP_tag = "PAPPoC_";
+        % elseif(strcmp(this_scenario.PAP,"SQ"))
+        %     scenario_PAP_tag = "PAPStQ_";
+        % else
+        %     fprintf("***ERROR - unknown PAP scenario %s when generating output csv filename \n",this_scenario.PAP)
+        %     return
+        % end
+
+        % if(strcmp(this_scenario.TxEligibility,"Current"))
+        %     scenario_TxEligibility_tag = "TxECur_";
+        % elseif(strcmp(this_scenario.TxEligibility,"PoC"))
+        %     scenario_TxEligibility_tag = "TxEPoC_";
+        % else
+        %     fprintf("***ERROR - unknown TxEligibility scenario %s when generating output csv filename \n",this_scenario.TxEligibility)
+        %     return
+        % end
+        % 
+        % if(strcmp(this_scenario.TxType,"TDF"))
+        %     scenario_TxType_tag = "TxTTD_";
+        % elseif(strcmp(this_scenario.TxType,"LA"))
+        %     scenario_TxType_tag = "TxTLA_";
+        % elseif(strcmp(this_scenario.TxType,"SQ"))
+        %     scenario_TxType_tag = "TxTSQ_";
+        % else
+        %     fprintf("***ERROR - unknown TxType scenario %s when generating output csv filename \n",this_scenario.TxType)
+        %     return
+        % end
+
+
+
+    filename_scenario_tag = strcat(BD_filetag, HepB3_filetag, PAP_filetag, ANCscreen_filetag, BirthCohortScreen_filetag, CommunityScreen_filetag, InFacilityOptOutScreen_filetag, DecentralisedServices_filetag, IntegratedServices_filetag, TxEligibility_filetag, TxType_filetag, FunctionalCure_filetag);
+
+    if(strcmp(sensitivity_analysis,"default"))
+        fprintf("Default")        
+        filename_results_csv = strcat('res_',ISO,'_',filename_scenario_tag,'run', stochas_run_str, '.csv');
+    else
+        filename_results_csv = strcat('results_',ISO,'_',filename_scenario_tag,'_',sensitivity_analysis,'_run', stochas_run_str, '.csv');
+    end
     
     %%%size(results_to_print(:,i_1950:end))
     %%%size(Time(i_1950:end))

@@ -51,9 +51,10 @@ basedir = fileparts(currentFolder); % path for folder one level up from script.
 % MP: There are 200 runs from calibration so this is default. Use less for testing.
 %TUTAJ:
 %num_stochas_runs = 200;
-num_stochas_runs = 5;
+num_stochas_runs = 10;
 
 
+scenarios_to_run = readtable("../new_scenarios.csv");
 
 %% Determine countries to run:
 load(fullfile(basedir,'resources','ListOfISOs.mat')) % contains ListOfISOs
@@ -140,7 +141,7 @@ if RUN_ON_CLUSTER==0
     %%countries_to_run = [6, 8, 17, 34, 38, 47, 50, 52, 56, 70, 92];  %%
     %%countries_to_run = [1, 2];
     %% TUTAJ
-    countries_to_run = 42;
+    countries_to_run = 30;
     %%countries_to_run = [16,30];
 else
     fileID = fopen('countries_to_run.txt','r');
@@ -301,7 +302,8 @@ WUENIC2025HepB3data = removevars(WUENIC2025HepB3data,["GROUP","NAME","ANTIGEN","
 %% Time- and age-related parameters:
 start_year = 1890;
 %%end_year = start_year + num_years_simul;
-end_year = 2101;
+%end_year = 2101;
+end_year = 2040;
 num_years_simul = end_year-start_year; % must go up to e.g. year 2101 to get incidence readings up to year 2100
 
 num_year_divisions = 10; %% Make sure this is a multiple of 10.
@@ -569,7 +571,12 @@ disp(append('This analysis started at ', string(begin_time_run)));
 
 disp(append('Number of sensitivity analyses: ', num2str(num_sensitivity_analyses)));
 %%disp(append('Number of scenarios: ',num2str(num_scenarios)));
-disp(append('Number of countries: ', num2str(length(countries_to_run))));
+%%disp(append('Number of countries: ', num2str(length(countries_to_run))));
+fprintf('Countries to run: ')
+for z=1:length(countries_to_run)
+    fprintf("%i ",countries_to_run(z));
+end
+fprintf("\n")
 disp(append('Number of runs per country: ', num2str(num_stochas_runs)));
 
 sensitivity_analysis_hours_vec = repmat(duration(0,0,0),1,num_sensitivity_analyses);
@@ -589,8 +596,8 @@ for sensitivity_analysis_num=1:num_sensitivity_analyses
 
     for stochas_run=1:num_stochas_runs
 
-        country_level_analyses(sensitivity_analysis,...
-            num2str(stochas_run),...
+        country_level_analyses(scenarios_to_run, ...
+            sensitivity_analysis,num2str(stochas_run),...
             ListOfISOs,countries_to_run,...
             BD_table,HepB3_table,...
             num_in_treatment_2016_map,pop_size_HBsAg_treatment_map,treatment_rates_map,...

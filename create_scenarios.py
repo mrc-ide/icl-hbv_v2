@@ -2,48 +2,70 @@
 import sys, os
 import glob
 
+## 0 = Use words (easier to read...); 1 = use numbers
+scenario_labels_numeric = 0
+
 ## Put BD first as it's the only one that has complicated transitions.
-header = "BD,HepB3,PAP,ANCscreen,BirthCohortScreen,CommunityScreen,InFacilityOptOutScreen,DecentralisedServices,TxEligibility,LongActingTx,FunctionalCure"
+header = "BD,HepB3,PAP,ANCscreen,BirthCohortScreen,CommunityScreen,InFacilityOptOutScreen,DecentralisedServices,IntegratedServices,TxEligibility,TxType,FunctionalCure"
 n_interventions = len(header.split(",")) 
+list_of_interventions = header.split(",")
 
-## SQ scenario is dealt with separately:
-## "HepB3_WUENIC2025","BD_WUENIC2025""PAP_SQ","ANCScreen_No","BirthCohortScreen_No","CommunityScreen_No","InFacilityOptOutScreen_No","DecentralisedServices_No","TxEligibility_Current","TxTDF","FunctCure_No"
-SQ_scenario = ','.join(["-1"]*n_interventions)
-
-continued_improvement_string = "0,0,0,0,0,0,0,0,0,0,0"
-base_scenario_string = continued_improvement_string
 
 ########################################################################
 ## These are to keep track of which intervention is which.
 ## Currently not running universal PAP (PAP for all pregnant women).
 
-possible_values = {"HepB3":["HepB3_ContImp","HepB3WHOtarget"],
-                   "PAP":["PAP_SQ","PAP_HVL_ContImp","PAP_HVL_targeted","PAP_PoC"],
-                   "ANCscreen":["ANCScreen_No","ANCScreen_Yes"],
-                   "BirthCohortScreen":["BirthCohortScreen_No","BirthCohortScreen_Yes"],
-                   "CommunityScreen":["CommunityScreen_No","CommunityScreen_Yes"],
-                   "InFacilityOptOutScreen":["InFacilityOptOutScreen_No","InFacilityOptOutScreen_Yes"],
-                   "DecentralisedServices":["DecentralisedServices_No","DecentralisedServices_Yes"],
-                   "TxEligibility":["TxEligibility_Current","TxEligibility_PoC","TxEligibility_Universal"],
-                   "LongActingTx":["TxTDF","TxLA"],
-                   "FunctionalCure":["FunctCure_No","FunctCure_BepiLike","FunctCure_Future"]}
+possible_values = {"HepB3":["ContImp","WHOtarget"],
+                   "PAP":["HVL_ContImp","HVL_targeted","PoC"],
+                   "ANCscreen":["No","Yes"],
+                   "BirthCohortScreen":["No","Yes"],
+                   "CommunityScreen":["No","Yes"],
+                   "InFacilityOptOutScreen":["No","Yes"],
+                   "DecentralisedServices":["No","Yes"],
+                   "IntegratedServices":["No","Yes"], ## Could add NCD/HIV
+                   ##"TxEligibility":["Current","PoC","Universal"], ## could include universal Tx eligibility
+                   "TxEligibility":["Current","PoC"],
+                   "TxType":["TDF","LA"], ## Mixes SQ/not SQ with the drug type.
+                   "FunctionalCure":["No","BepiLike","FutureCure"]}
 
-BD_values = ["BD_ContImp","BD_IFexpansion","BD_OOFexpansion","BD_IF_OOFexpansion"]
+BD_values = ["ContImp","IFexpansion","OOFexpansion","IF_OOFexpansion"]
 
-BD_allowed_transitions = {"BD_ContImp":["BD_IFexpansion","BD_OOFexpansion"],
-                          "BD_IFexpansion":["BD_IF_OOFexpansion"],
-                          "BD_OOFexpansion":["BD_IF_OOFexpansion"],
-                          "BD_IF_OOFexpansion":[]}
+BD_allowed_transitions = {"ContImp":["IFexpansion","OOFexpansion","IF_OOFexpansion"],
+                          "IFexpansion":["IF_OOFexpansion"],
+                          "OOFexpansion":["IF_OOFexpansion"],
+                          "IF_OOFexpansion":[]}
+if(scenario_labels_numeric==1):
+    SQ_scenario = ','.join(["-1"]*n_interventions)
+    continued_improvement_string = ','.join(["0"]*n_interventions)
+else:
+    continued_improvement_string = ""
+    for s in header.split(","):
+        if(s=="BD"):
+            continued_improvement_string += BD_values[0] +","
+        else:
+            continued_improvement_string += possible_values[s][0] +","
+    ## SQ differs from ContImp in baseline
+    SQ_scenario = ""
+    for s in header.split(","):
+        ## Split into scenarios where SQ differs from ContImp, and those where it is the same:
+        if(s in ["BD","HepB3","PAP","TxType"]):
+            SQ_scenario += "SQ,"
+        elif (s in ["ANCscreen","BirthCohortScreen","CommunityScreen","InFacilityOptOutScreen","DecentralisedServices","IntegratedServices","TxEligibility","TxType","FunctionalCure"]):
+            SQ_scenario += possible_values[s][0] +","
+                   
+    continued_improvement_string = continued_improvement_string.rstrip(",")
+    SQ_scenario = SQ_scenario.rstrip(",")
+        
 
 
 
 
 #####################################################################
 ## Functions:
-def check_base_scenario_string_format(scenario_string,header):
+def check_base_scenario_string_format(scenario_string,n_interventions):
     split_string = scenario_string.split(",")
-    if(len(split_string)!=len(header.split(","))):
-       print("Error - base_scenario_string length is ",len(split_string),". Expected length is ",len(header.split(",")))
+    if(len(split_string)!=n_interventions):
+       print("Error - base_scenario_string length is ",len(split_string),". Expected length is ",n_interventions)
        sys.exit(1)
     for c in split_string:
         if not(c.isdigit()):
@@ -98,51 +120,63 @@ if current_scenario_files:
         check_base_scenario_string_format(base_scenario_string,header)
 else:
     base_scenario_string = continued_improvement_string
-    ##if(len(sys.argv)>1):
-    ##base_scenario_string = "0,0,0,0,0,0,0,0,0,0,0"
 
-##print("Current scenario",base_scenario_string)
+
+##print("Current scenario: ",base_scenario_string)
+print("Start scenario: ")
+for i, s in enumerate(base_scenario_string.split(",")):
+    print(list_of_interventions[i],": ",s,"; ",sep="")
+#print("SQ:\n",SQ_scenario,sep="")
+#print("continued_improvement_string:\n",continued_improvement_string,sep="")
 #check_ISOs_to_run()
 
 
-
-
-previous_iteration = ""
-
+## Now start building the new scenarios (stored as a string in new_scenarios), incrementally adding a single intervention to base_scenario to make one new scenario, and repeating for all possible single interventions.
 base_scenario = base_scenario_string.rstrip().split(",")
 
-# for i in range(n_interventions):    
-#     ## BD
-#     if(i==0):
-        
+## If we haven't already started building a portfolio, then start by including SQ and ContImp scenarios before all possible new scenarios:
 if(base_scenario_string==continued_improvement_string):
-    new_scenarios = continued_improvement_string+"\n"
+    new_scenarios = header + "\n" + SQ_scenario + "\n" + continued_improvement_string+"\n"
 else:
-    new_scenarios = ""
-    
-list_of_interventions = header.split(",")
-for i in range(n_interventions):
+    new_scenarios = header + "\n"
 
+## Now go through interventions (BD, HepB3, PAP etc) one at a time:
+for i in range(n_interventions):
     ## Deal with BD separately (currently it is the only intervention where different combinations are allowed). PAP has multiple states but you just pick the best individual one; BD can be IF, OOF or IF+OOF.
     if list_of_interventions[i]=="BD":
-        current_bd_index = int(base_scenario[i])
-        current_bd = BD_values[current_bd_index]
+        if scenario_labels_numeric==1:
+            current_bd_index = int(base_scenario[i])
+            current_bd = BD_values[current_bd_index]
+            print("current_bd=",current_bd)
+        else:
+            current_bd = base_scenario[i]
+
         new_bd_names = BD_allowed_transitions[current_bd]
         new_bd_values = [BD_values.index(n) for n in new_bd_names]
         for j in new_bd_values:
             this_scenario_list = base_scenario[:]
-            this_scenario_list[i] = str(j)
+            if scenario_labels_numeric==1:
+                this_scenario_list[i] = str(j)
+            else:
+                this_scenario_list[i] = BD_values[j]
             this_scenario = ",".join(this_scenario_list) + "\n"
             new_scenarios += this_scenario
     else:
+        ## Determines the name of the current intervention (e.g. PAP,...)
+        current_intervention = list_of_interventions[i]
+        if scenario_labels_numeric==1:
+            current_intervention_index = int(base_scenario[i])
+        else:
+            current_intervention_value = base_scenario[i]
+            current_intervention_index = possible_values[current_intervention].index(current_intervention_value)
+
         
-        current_intervention_value = int(base_scenario[i])
-        if(current_intervention_value==0):
-            current_intervention = list_of_interventions[i]
+        if(current_intervention_index==0):
             n_new_interventions = len(possible_values[current_intervention])
             for j in range(1,n_new_interventions):
                 this_scenario_list = base_scenario[:]
-                this_scenario_list[i] = str(j)
+                #this_scenario_list[i] = str(j)
+                this_scenario_list[i] = possible_values[current_intervention][j]
                 this_scenario = ",".join(this_scenario_list) + "\n"
                 new_scenarios += this_scenario
 #print("New scenarios:")                
@@ -152,8 +186,8 @@ new_scenario_file = open("new_scenarios.csv","w")
 new_scenario_file.write(new_scenarios)
 new_scenario_file.close()
 
-    ##"BD,HepB3,PAP,ANCscreen,BirthCohortScreen,CommunityScreen,InFacilityOptOutScreen,DecentralisedServices,TxEligibility,LongActingTx,FunctionalCure"
-
+    ##"BD,HepB3,PAP,ANCscreen,BirthCohortScreen,CommunityScreen,InFacilityOptOutScreen,DecentralisedServices,TxEligibility,TxType,FunctionalCure"
+##LongActingTx -> TxType
 
 
 
