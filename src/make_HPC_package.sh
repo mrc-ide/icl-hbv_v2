@@ -1,6 +1,6 @@
 #!/bin/bash
 
-target_dir="HPC_package_HBV_14dec2026"
+target_dir="HPC_package_HBV_21dec2026"
 
 mkdir HPC_packages/$target_dir
 mkdir HPC_packages/$target_dir/src
@@ -28,8 +28,10 @@ cp ../resources/WUENIC2025_HepB* HPC_packages/$target_dir/resources/
 cp /mnt/c/Users/mpickles/OneDrive\ -\ Imperial\ College\ London/Dropbox_copy/Hepatitis\ B/Modelling/Intervention_parameters.xlsx HPC_packages/$target_dir/resources/
 ## Copy list of ISOs (countries):
 cp ../resources/ListOfISOs.txt HPC_packages/$target_dir/resources
+## Copy the CountryClassifier.csv file (which countries are in which regions):
+cp ../resources/CountryClassifier.csv HPC_packages/$target_dir/resources
 
 ## Copy other scripts:
 cp ../scripts/HPC_scripts/check_script_for_HPC.py HPC_packages/$target_dir
 cp ../scripts/HPC_scripts/job_HBVmodel.sh HPC_packages/$target_dir
-cp ../scripts/HPC_scripts/process_results_HPCv4.py HPC_packages/$target_dir
+cp ../scripts/HPC_scripts/process_results_HPCv5.py HPC_packages/$target_dir

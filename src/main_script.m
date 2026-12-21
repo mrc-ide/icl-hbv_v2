@@ -302,8 +302,8 @@ WUENIC2025HepB3data = removevars(WUENIC2025HepB3data,["GROUP","NAME","ANTIGEN","
 %% Time- and age-related parameters:
 start_year = 1890;
 %%end_year = start_year + num_years_simul;
-%end_year = 2101;
-end_year = 2040;
+end_year = 2101;
+%end_year = 2040;
 num_years_simul = end_year-start_year; % must go up to e.g. year 2101 to get incidence readings up to year 2100
 
 num_year_divisions = 10; %% Make sure this is a multiple of 10.
