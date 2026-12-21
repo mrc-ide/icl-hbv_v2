@@ -15,25 +15,70 @@ list_of_interventions = header.split(",")
 ## These are to keep track of which intervention is which.
 ## Currently not running universal PAP (PAP for all pregnant women).
 
-possible_values = {"HepB3":["ContImp","WHOtarget"],
-                   "PAP":["HVL_ContImp","HVL_targeted","PoC"],
-                   "ANCscreen":["No","Yes"],
-                   "BirthCohortScreen":["No","Yes"],
-                   "CommunityScreen":["No","Yes"],
-                   "InFacilityOptOutScreen":["No","Yes"],
-                   "DecentralisedServices":["No","Yes"],
-                   "IntegratedServices":["No","Yes"], ## Could add NCD/HIV
-                   ##"TxEligibility":["Current","PoC","Universal"], ## could include universal Tx eligibility
-                   "TxEligibility":["Current","PoC"],
-                   "TxType":["TDF","LA"], ## Mixes SQ/not SQ with the drug type.
-                   "FunctionalCure":["No","BepiLike","FutureCure"]}
+metrics = ["prevU5","mortality","diagnosis","treatment_if_elig"]
 
-BD_values = ["ContImp","IFexpansion","OOFexpansion","IF_OOFexpansion"]
+if(len(sys.argv)>2):
+    if(sys.argv[2]=="prevU5"):
+        possible_values = {"HepB3":["ContImp","WHOtarget"],
+                           "PAP":["HVL_ContImp","HVL_targeted","PoC"],
+                           "ANCscreen":["No"],
+                           "BirthCohortScreen":["No"],
+                           "CommunityScreen":["No"],
+                           "InFacilityOptOutScreen":["No"],
+                           "DecentralisedServices":["No"],
+                           "IntegratedServices":["No"],
+                           ##"TxEligibility":["Current","PoC","Universal"], ## could include universal Tx eligibility
+                           "TxEligibility":["Current"],
+                           "TxType":["TDF"], ## Mixes SQ/not SQ with the drug type.
+                           "FunctionalCure":["No"]}
 
-BD_allowed_transitions = {"ContImp":["IFexpansion","OOFexpansion","IF_OOFexpansion"],
+        BD_values = ["ContImp","IFexpansion","OOFexpansion","IF_OOFexpansion"]
+        BD_allowed_transitions = {"ContImp":["IFexpansion","OOFexpansion"],
                           "IFexpansion":["IF_OOFexpansion"],
                           "OOFexpansion":["IF_OOFexpansion"],
                           "IF_OOFexpansion":[]}
+    elif(sys.argv[2] in ["mortality","diagnosis","treatment_if_elig"]):
+         possible_values = {"HepB3":["ContImp"],
+                            "PAP":["HVL_ContImp"],
+                            "ANCscreen":["No","Yes"],
+                            "BirthCohortScreen":["No","Yes"],
+                            "CommunityScreen":["No","Yes"],
+                            "InFacilityOptOutScreen":["No","Yes"],
+                            "DecentralisedServices":["No","Yes"],
+                            "IntegratedServices":["No","Yes"], ## Could add NCD/HIV
+                            ##"TxEligibility":["Current","PoC","Universal"], ## could include universal Tx eligibility
+                            "TxEligibility":["Current","PoC"],
+                            "TxType":["TDF","LA"], ## Mixes SQ/not SQ with the drug type.
+                            "FunctionalCure":["No","BepiLike","FutureCure"]}
+         BD_values = ["ContImp"]
+         BD_allowed_transitions = {"ContImp":[]}
+    else:
+        print("Error - unknown metric",sys.argv[2])
+        sys.exit(1)
+else:
+    ## Default behaviour is to go through everything:
+    possible_values = {"HepB3":["ContImp","WHOtarget"],
+                       "PAP":["HVL_ContImp","HVL_targeted","PoC"],
+                       "ANCscreen":["No","Yes"],
+                       "BirthCohortScreen":["No","Yes"],
+                       "CommunityScreen":["No","Yes"],
+                       "InFacilityOptOutScreen":["No","Yes"],
+                       "DecentralisedServices":["No","Yes"],
+                       "IntegratedServices":["No","Yes"], ## Could add NCD/HIV
+                       ##"TxEligibility":["Current","PoC","Universal"], ## could include universal Tx eligibility
+                       "TxEligibility":["Current","PoC"],
+                       "TxType":["TDF","LA"], ## Mixes SQ/not SQ with the drug type.
+                       "FunctionalCure":["No","BepiLike","FutureCure"]}
+
+    BD_values = ["ContImp","IFexpansion","OOFexpansion","IF_OOFexpansion"]
+
+    BD_allowed_transitions = {"ContImp":["IFexpansion","OOFexpansion"],
+                              "IFexpansion":["IF_OOFexpansion"],
+                              "OOFexpansion":["IF_OOFexpansion"],
+                              "IF_OOFexpansion":[]}
+    ## End of block specifying transitions
+#####################################################################
+
 if(scenario_labels_numeric==1):
     SQ_scenario = ','.join(["-1"]*n_interventions)
     continued_improvement_string = ','.join(["0"]*n_interventions)
@@ -62,38 +107,40 @@ else:
 
 #####################################################################
 ## Functions:
-def check_base_scenario_string_format(scenario_string,n_interventions):
+def check_base_scenario_string_format(scenario_string,header):
+    n_interventions = len(header.split(","))
     split_string = scenario_string.split(",")
     if(len(split_string)!=n_interventions):
        print("Error - base_scenario_string length is ",len(split_string),". Expected length is ",n_interventions)
+       print(split_string)
        sys.exit(1)
-    for c in split_string:
-        if not(c.isdigit()):
-            print("Error - in scenario_string there is a non-numeric character",c)
-            sys.exit(1)
+    # for c in split_string:
+    #     if not(c.isdigit()):
+    #         print("Error - in scenario_string there is a non-numeric character",c)
+    #         sys.exit(1)
     
     
 ### Part-written code - want to check we have the right ISOs.
-def check_ISOs_to_run():
-    main_script_file = open("src/main_script.m","r")
-    main_script = main_script_file.readlines()
-    main_script_file.close()
+# def check_ISOs_to_run():
+#     main_script_file = open("src/main_script.m","r")
+#     main_script = main_script_file.readlines()
+#     main_script_file.close()
 
-    run_on_cluster_line = [line for line in main_script if line.startswith('RUN_ON_CLUSTER =')]
-    if(len(run_on_cluster_line)!=1):
-        print("Error - wrong number of lines in main_script.m beginning with 'RUN_ON_CLUSTER = '. Exiting\n")
-        sys.exit(1)
+#     run_on_cluster_line = [line for line in main_script if line.startswith('RUN_ON_CLUSTER =')]
+#     if(len(run_on_cluster_line)!=1):
+#         print("Error - wrong number of lines in main_script.m beginning with 'RUN_ON_CLUSTER = '. Exiting\n")
+#         sys.exit(1)
     
-    if run_on_cluster_line[0][0:19]== "RUN_ON_CLUSTER = 1;":
-        print("CLUSTER")
-    elif run_on_cluster_line[0][0:19]== "RUN_ON_CLUSTER = 0;":        
-        print("NOT CLUSTER")
-        countries_to_run_line = [line for line in main_script if line.lstrip().startswith('countries_to_run = ')]
+#     if run_on_cluster_line[0][0:19]== "RUN_ON_CLUSTER = 1;":
+#         print("CLUSTER")
+#     elif run_on_cluster_line[0][0:19]== "RUN_ON_CLUSTER = 0;":        
+#         print("NOT CLUSTER")
+#         countries_to_run_line = [line for line in main_script if line.lstrip().startswith('countries_to_run = ')]
         
-        print(countries_to_run_line)
-    else:
-        print("Error - RUN_ON_CLUSTER takes value ",run_on_cluster_line[0][17:18])
-        sys.exit(1)
+#         print(countries_to_run_line)
+#     else:
+#         print("Error - RUN_ON_CLUSTER takes value ",run_on_cluster_line[0][17:18])
+#         sys.exit(1)
         
 
 
@@ -115,7 +162,8 @@ if current_scenario_files:
         sys.exit(1)
     else:
         current_scenario_file = open(current_scenario_files[0],"r")
-        base_scenario_string = current_scenario_file.read().rstrip()
+        base_scenario_string = current_scenario_file.readlines()[1].rstrip()
+        #base_scenario_string = current_scenario_file.read().rstrip()
         current_scenario_file.close()
         check_base_scenario_string_format(base_scenario_string,header)
 else:
